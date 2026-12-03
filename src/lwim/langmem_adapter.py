@@ -23,6 +23,24 @@ from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, ConfigDict, Field
 
 IMPLEMENTATION_ID = "langmem_0.0.30_eal_profile_nebius_adapter_v1"
+DEFAULT_INVOCATION_TIMEOUT_SECONDS = 600.0
+
+
+class LangMemInvocationTimeout(TimeoutError):
+    """Harness deadline, distinct from model rejection or provider HTTP failure."""
+
+    def __init__(self, *, timeout_seconds: float, chat: Any):
+        super().__init__(
+            f"LangMem harness invocation exceeded {timeout_seconds:g}s wall time; "
+            f"provider_calls_started={chat.calls_started}, responses_received={len(chat.responses)}"
+        )
+        self.response = chat.responses[-1] if chat.responses else None
+        self.metadata = {
+            "failure_origin": "harness_invocation_timeout",
+            "invocation_timeout_seconds": timeout_seconds,
+            "provider_calls_started": chat.calls_started,
+            "responses_received": len(chat.responses),
+        }
 
 
 class BudgetedNebiusChatModel(BaseChatModel):
@@ -106,7 +124,8 @@ class BudgetedNebiusChatModel(BaseChatModel):
 async def update_langmem(provider: Any, model: str, previous_payload: BaseModel | Mapping[str, Any],
                          visible_messages: Sequence[Mapping[str, Any]], instructions: str,
                          profile_schema: type[BaseModel], metadata: Mapping[str, Any],
-                         max_tokens: int = 8192) -> dict[str, Any]:
+                         max_tokens: int = 8192,
+                         invocation_timeout_seconds: float = DEFAULT_INVOCATION_TIMEOUT_SECONDS) -> dict[str, Any]:
     """Return a validated profile dictionary, or an explicit invalid update.
 
     `previous_payload` must match `profile_schema`; the caller maps a domain state
@@ -120,6 +139,8 @@ async def update_langmem(provider: Any, model: str, previous_payload: BaseModel 
         _bounded_manager_invoke, _PermanentProviderRouteError,
     )
 
+    if not 0 < invocation_timeout_seconds <= 900:
+        raise ValueError("LangMem invocation timeout must be in (0, 900] seconds")
     previous = (previous_payload if isinstance(previous_payload, profile_schema)
                 else profile_schema.model_validate(previous_payload))
     identity = json.dumps(dict(metadata), sort_keys=True, default=str)
@@ -136,6 +157,7 @@ async def update_langmem(provider: Any, model: str, previous_payload: BaseModel 
         "payload": previous.model_dump(mode="json"), "response_model": None,
         "attempts": chat.responses, "status": "invalid", "error": None,
         "implementation": IMPLEMENTATION_ID, "profile_id": profile_id,
+        "invocation_timeout_seconds": invocation_timeout_seconds,
     }
     async def wait_for_provider_error():
         await chat.error_event.wait()
@@ -146,7 +168,7 @@ async def update_langmem(provider: Any, model: str, previous_payload: BaseModel 
             manager,
             {"messages": list(visible_messages), "existing": [(profile_id, previous)], "max_steps": 1},
             config={"metadata": dict(metadata), "configurable": {"max_attempts": 1}},
-            timeout_seconds=180, permanent_error_waiter=wait_for_provider_error,
+            timeout_seconds=invocation_timeout_seconds, permanent_error_waiter=wait_for_provider_error,
         )
         if len(updated) != 1 or updated[0].id != profile_id:
             raise ValueError("LangMem must return exactly the same single profile")
@@ -167,6 +189,8 @@ async def update_langmem(provider: Any, model: str, previous_payload: BaseModel 
         result.update(payload=updated[0].content.model_dump(mode="json"), status="ok")
     except _PermanentProviderRouteError:
         raise chat.terminal_error
+    except TimeoutError as error:
+        raise LangMemInvocationTimeout(timeout_seconds=invocation_timeout_seconds, chat=chat) from error
     except (ValueError, TypeError, KeyError, IndexError, GraphRecursionError) as error:
         result["error"] = f"{type(error).__name__}: {error}"
     finally:

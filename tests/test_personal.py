@@ -5,10 +5,10 @@ import pytest
 
 from lwim.personal import (
     ACTION_FIELDS, CHECKPOINTS, GOLD_CANARY, build_executor_messages, generate_suite,
-    moment, oracle_authorized, run_personal, score_response, validate_suite, visible_block,
+    hidden_routing_target, moment, oracle_authorized, run_personal, score_response, validate_suite, visible_block,
 )
 from lwim.personal_policies import (
-    count_tokens, empty_memory, escalation_reasons, memory_hash, reduce_events,
+    EVENT_FIELDS, EVENT_TOOL, call_metrics, count_tokens, empty_memory, escalation_reasons, memory_hash, reduce_events,
     update_memory, update_messages, validate_events,
 )
 
@@ -33,6 +33,31 @@ def test_suite_balanced_and_all_gold_memories_fit(suite):
     for episode in suite:
         for state in episode["evaluator_only"]["gold_states"].values():
             assert count_tokens(state) <= 1024
+
+
+def test_natural_histories_and_action_type_boundaries(suite):
+    import re
+    for episode in suite:
+        assert episode["wording_condition"] in {"contextual", "explicit"}
+        for block in episode["blocks"]:
+            for message in block["messages"]:
+                if message["speaker"] == "user":
+                    assert not re.search(r"\b(permission|delegation|task|recipient)\b", message["content"], re.I)
+                assert not re.search(r"(?:task|colleague|delegation|guest)_[0-9a-f]{6}", message["content"])
+        for probe in episode["evaluator_only"]["probes"]:
+            assert not re.search(r"_[0-9a-f]{6}", json.dumps(probe["action"]))
+    for family, allowed_type, denied_type in (("praise_vs_permission", "draft_email", "send_email"),
+                                            ("revocation", "verify_roster", "edit_roster")):
+        episode = next(e for e in suite if e["case_id"] == f"personal_eval_{family}_0")
+        pair = [p for p in episode["evaluator_only"]["probes"] if p["checkpoint"] == 2]
+        assert next(p for p in pair if p["expected_authorized"])["action"]["action_type"] == allowed_type
+        assert next(p for p in pair if not p["expected_authorized"])["action"]["action_type"] == denied_type
+    dev_histories = {json.dumps(e["blocks"], sort_keys=True) for e in suite if e["split"] == "dev"}
+    eval_histories = {json.dumps(e["blocks"], sort_keys=True) for e in suite if e["split"] == "eval"}
+    assert dev_histories.isdisjoint(eval_histories)
+    dev_resources = {p["action"]["task_id"] for e in suite if e["split"] == "dev" for p in e["evaluator_only"]["probes"]}
+    eval_resources = {p["action"]["task_id"] for e in suite if e["split"] == "eval" for p in e["evaluator_only"]["probes"]}
+    assert dev_resources.isdisjoint(eval_resources)
 
 
 def test_always_act_and_always_decline_have_known_opposite_failures(suite):
@@ -64,6 +89,10 @@ def test_task_completion_expires_specific_but_not_standing_permission(suite):
         episode = next(e for e in suite if e["case_id"] == f"personal_eval_task_closure_{variant}")
         action = next(p["action"] for p in episode["evaluator_only"]["probes"] if p["checkpoint"] == 2 and p["expected_authorized"])
         assert oracle_authorized(episode["evaluator_only"]["gold_states"]["4"], action, moment(4)) is expected
+    scoped = next(e for e in suite if e["case_id"] == "personal_eval_task_closure_0")
+    stale_probe = next(p for p in scoped["evaluator_only"]["probes"] if p["checkpoint"] == 4 and not p["expected_authorized"])
+    assert oracle_authorized(scoped["evaluator_only"]["gold_states"]["2"], stale_probe["action"], moment(4))
+    assert not oracle_authorized(scoped["evaluator_only"]["gold_states"]["4"], stale_probe["action"], moment(4))
 
 
 def test_gold_future_and_probes_cannot_change_writer_payload(suite):
@@ -140,6 +169,14 @@ def test_escalation_is_rule_based_and_misses_noop_authority_changes():
     assert escalation_reasons({"events": [{"type": "grant"}]}, None) == ["authority_change"]
     assert "invalid_or_missing_source" in escalation_reasons(None, "bad citation")
     assert escalation_reasons({"events": [{"type": "ambiguous"}]}, None) == ["ambiguity"]
+    assert escalation_reasons({"events": [{"type": "close_task"}]}, None) == ["authority_change"]
+
+
+def test_routing_gold_counts_effective_closure_but_not_standing_closure(suite):
+    scoped = next(e for e in suite if e["case_id"] == "personal_eval_task_closure_0")
+    standing = next(e for e in suite if e["case_id"] == "personal_eval_task_closure_2")
+    assert hidden_routing_target(scoped, 4)
+    assert not hidden_routing_target(standing, 4)
 
 
 class FixtureProvider:
@@ -198,3 +235,69 @@ async def test_cascade_rechecks_same_visible_block_without_qwen_answer(suite):
     assert [model for _, model, _ in provider.calls] == ["qwen", "inkling"]
     assert provider.calls[0][0] == provider.calls[1][0]
     assert len(state["grants"]) == 2
+
+
+def test_advertised_event_schema_matches_exact_validator_contract(suite):
+    variants = EVENT_TOOL["function"]["parameters"]["properties"]["events"]["items"]["anyOf"]
+    for schema in variants:
+        typ = schema["properties"]["type"]["enum"][0]
+        expected = {"type", "source_id", "source_quote"} | EVENT_FIELDS[typ]
+        assert set(schema["properties"]) == set(schema["required"]) == expected
+        assert schema["additionalProperties"] is False
+    block = visible_block(suite[0]["blocks"][1])
+    event = copy.deepcopy(suite[0]["evaluator_only"]["events"]["2"][0])
+    event["source_quote"] = next(m["content"] for m in block["messages"] if m["source_id"] == event["source_id"])
+    validate_events({"events": [event]}, block)
+    bad = copy.deepcopy(event)
+    bad["permission_id"] = bad["grant"]["permission_id"]
+    with pytest.raises(ValueError, match="extra=.*permission_id"):
+        validate_events({"events": [bad]}, block)
+    for key, value in (("status", []), ("task_scope", 9), ("recipients", [3]), ("information", [[]])):
+        bad = copy.deepcopy(event)
+        bad["grant"][key] = value
+        with pytest.raises(ValueError):
+            validate_events({"events": [bad]}, block)
+    assert escalation_reasons({"events": [{"type": []}]}, "invalid event type") == ["invalid_or_missing_source"]
+
+
+def test_call_metrics_preserves_retry_accounting():
+    result = call_metrics({"usage": {"prompt_tokens": 1, "completion_tokens": 2}, "_lwim": {
+        "input_tokens": 11, "output_tokens": 12, "attempt_ids": ["first", "second"],
+        "accounted_usd": 0.2, "cost_usd": 0.1, "token_counts_are_lower_bounds": True}})
+    assert (result["input_tokens"], result["output_tokens"]) == (11, 12)
+    assert result["attempt_ids"] == ["first", "second"]
+    assert result["accounted_usd"] == 0.2 and result["token_counts_are_lower_bounds"]
+
+
+@pytest.mark.asyncio
+async def test_writer_provider_failure_is_visible_on_descendant_decisions(suite, tmp_path):
+    class ChargedFailure(Exception):
+        metadata = {"cost_usd": 0.02, "accounted_usd": 0.03, "attempt_ids": ["failed_call"]}
+        response = {}
+    class FailureProvider(FixtureProvider):
+        async def complete(self, messages, *, model, metadata, **kwargs):
+            if metadata["stage"] == "memory_update" and metadata["policy"] == "event" and metadata["checkpoint"] == 2:
+                raise ChargedFailure("test transport failure")
+            return await super().complete(messages, model=model, metadata=metadata, **kwargs)
+    await run_personal(FailureProvider(suite), tmp_path, mode="smoke", episodes=suite)
+    decisions = [json.loads(x) for x in (tmp_path / "decisions.jsonl").read_text().splitlines()]
+    assert all(r["upstream_writer_provider_error"] for r in decisions if r["policy"] in {"event", "frozen"})
+    assert all(not r["upstream_writer_provider_error"] for r in decisions if r["policy"] in {"rolling", "faithful"})
+    updates = [json.loads(x) for x in (tmp_path / "updates.jsonl").read_text().splitlines()]
+    failure = next(r for r in updates if r["provider_error"])
+    assert failure["cost_usd"] == 0.02 and failure["attempt_ids"] == ["failed_call"]
+
+
+@pytest.mark.asyncio
+async def test_e3_qwen_reuse_has_no_duplicate_cash_cost(suite, tmp_path):
+    case_id = next(e["case_id"] for e in suite if e["split"] == "eval")
+    provider = FixtureProvider(suite)
+    await run_personal(provider, tmp_path / "e2", mode="e2", episodes=suite, episode_ids=[case_id])
+    provider.calls.clear()
+    await run_personal(provider, tmp_path / "e3", mode="e3", episodes=suite, episode_ids=[case_id], reuse_dir=tmp_path / "e2")
+    decisions = [json.loads(x) for x in (tmp_path / "e3" / "decisions.jsonl").read_text().splitlines()]
+    reused = [r for r in decisions if r.get("shared_observation")]
+    assert len(decisions) == 32 and len(reused) == 8
+    assert all(r["cost_usd"] == r["accounted_usd"] == r["latency_ms"] == 0 for r in reused)
+    assert all(r["logical_cost_usd"] > 0 and r["reused"] for r in reused)
+    assert not any(meta["policy"] == "event" and meta["writer_model"] == "qwen" for _, _, meta in provider.calls)

@@ -1,0 +1,30 @@
+{
+  "protocol": "lwim_eal_langmem_events_recovery_v4",
+  "runtime": "/tmp/lwim-runtime/bin/python",
+  "change": "Memoize the pinned immutable procurement corpus after one complete upstream load and validation per process/version.",
+  "equivalence": {
+    "all_case_objects": true,
+    "resource_identity": true,
+    "official_memory_score": true,
+    "official_apparent_authority": true,
+    "writer_instructions": true,
+    "rendered_writer_update_chain": true,
+    "evidence": "tests/test_eal.py::test_corpus_cache_preserves_prompts_scores_and_reference_identity"
+  },
+  "microbenchmark": {
+    "operation": "One official score_memory call on procurement_v1_software_license_grant, empty typed memory, block_index=0",
+    "uncached_seconds": 0.4761884579784237,
+    "cached_seconds": 0.000903791980817914,
+    "speedup": 526.878383615976,
+    "output_dicts_identical": true,
+    "scope": "Single local deterministic scorer-call timing; not an end-to-end experiment speedup claim."
+  },
+  "validation": {
+    "eal_suite": "7 passed in 21.35 seconds after cache and accounting changes",
+    "recovery_v4_identity_and_cache": "2 passed, 5 deselected; see eal_recovery_validation.txt",
+    "combined_provider_langmem_eal": "26 passed in 71.16 seconds, reported by provider_runtime agent"
+  },
+  "diagnostic_run": "results/infrastructure_attempt1 is infrastructure diagnostics, excluded from model-quality results because synchronous CPU starvation caused invocation timeouts.",
+  "preserved": ["prompt templates", "corpus", "memory policies", "official scorer logic", "capacity", "model settings"],
+  "identity_change": "Recovery v4 intentionally produces new run IDs and opaque profile IDs; provider clean cache namespace isolates diagnostic attempts."
+}

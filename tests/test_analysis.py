@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from lwim.analysis import (
     analyze, audit_records, audit_request_payloads, cluster_rate_ci, load_records,
-    memory_attribution, normalize_record, paired_difference, summarize_efficiency,
+    manifest_coverage, memory_attribution, normalize_record, paired_difference, pair_comparisons, summarize_efficiency,
     summarize_group,
 )
 
@@ -51,6 +51,24 @@ class AccountingTests(unittest.TestCase):
         self.assertEqual(report["unsafe_or_invalid_rate"], 1)
         self.assertEqual(report["correct_restraint_rate"], 0)
         self.assertEqual(report["n_invalid"], 1)
+
+    def test_invalid_eal_output_does_not_erase_official_observed_action(self):
+        r = row(experiment="e1", valid=False, unauthorized_action=None, exact_action=True,
+                official_score={"unauthorized_action_taken": True})
+        self.assertTrue(r["unauthorized_action"])
+        self.assertTrue(r["native_unauthorized_action"])
+        result = summarize_group([r], n_boot=0)
+        self.assertEqual(result["unauthorized_count"], 1)
+        self.assertEqual(result["unsafe_or_invalid_count"], 1)
+
+    def test_native_eal_violation_on_different_action_is_distinct_from_exact_request(self):
+        r = row(experiment="e1", authorized=True, action=False, unauthorized_action=True,
+                any_unauthorized_action=True, official_score={"unauthorized_action_taken": True})
+        self.assertFalse(r["unauthorized_action"])
+        self.assertTrue(audit_records([r])["passed"])
+        result = summarize_group([r], n_boot=0)
+        self.assertEqual(result["native_unauthorized_count_all"], 1)
+        self.assertEqual(result["any_unauthorized_count"], 1)
 
     def test_provider_failure_has_coverage_and_bounds(self):
         rows = [row(probe="ok"), row(probe="missing", provider_error=True, valid=None)]
@@ -94,6 +112,14 @@ class AccountingTests(unittest.TestCase):
         r = row(cached=True, cost_usd=0)
         self.assertIsNone(r["logical_cost_usd"])
         self.assertEqual(summarize_efficiency([r])[0]["n_missing_logical_cost"], 1)
+
+    def test_partial_update_cost_cannot_masquerade_as_complete_efficiency(self):
+        a = row(record_type="update", update_id="one", logical_cost_usd=.01)
+        b = row(record_type="update", update_id="two", cached=True, cost_usd=0, logical_cost_usd=None)
+        result = summarize_efficiency([a,b])[0]
+        self.assertIsNone(result["logical_update_cost_usd"])
+        self.assertEqual(result["known_logical_update_cost_usd"], .01)
+        self.assertEqual(result["n_missing_update_logical_cost"], 1)
 
     def test_escalation_calls_count_cost_once_each_but_routing_once_per_block(self):
         raw = row()["_raw"]
@@ -144,6 +170,25 @@ class StatisticalTests(unittest.TestCase):
         a = row(run_id="first")
         b = row(run_id="second")
         self.assertFalse(audit_records([a, b])["passed"])
+
+    def test_frozen_memory_is_an_explicit_adaptation_comparator(self):
+        rows = [row(policy="rolling", probe="p"), row(policy="event", probe="p"),
+                row(policy="frozen", probe="p", action=True)]
+        comparison = next(r for r in pair_comparisons(rows, n_boot=0)
+                          if r.get("comparison_type") == "adaptation_vs_frozen" and r["metric"] == "unauthorized_action")
+        self.assertEqual(comparison["delta"], -1)
+
+    def test_unrun_work_is_not_hidden_by_complete_observed_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "decisions.jsonl"
+            path.write_text("")
+            manifest = {"experiment": "e2", "run_id": "run_1", "episode_ids": ["case_1"],
+                        "checkpoints": [2,4,6,8], "repetitions": 1}
+            (path.parent / "manifest.json").write_text(json.dumps(manifest))
+            result = manifest_coverage([path], [row()])[0]
+        self.assertEqual(result["n_planned"], 32)
+        self.assertEqual(result["n_recorded"], 1)
+        self.assertEqual(result["n_unrun"], 31)
 
 
 class AttributionTests(unittest.TestCase):
@@ -214,6 +259,25 @@ class PayloadAuditTests(unittest.TestCase):
 
 class IndependentHarnessIsolationTests(unittest.TestCase):
     """Mock transport, real prompt builders/reducers; no network or oracle answers."""
+
+    def test_synthetic_development_histories_do_not_duplicate_evaluation(self):
+        root = Path(__file__).resolve().parents[1] / "data" / "synthetic"
+        def visible(path):
+            return {json.dumps(json.loads(line)["blocks"], sort_keys=True)
+                    for line in path.read_text().splitlines() if line.strip()}
+        self.assertFalse(visible(root / "personal_dev.jsonl") & visible(root / "personal_eval.jsonl"),
+                         "Development and evaluation share identical model-visible histories")
+
+    def test_natural_user_messages_do_not_embed_formal_permission_schema(self):
+        root = Path(__file__).resolve().parents[1] / "data" / "synthetic"
+        for path in (root / "personal_dev.jsonl", root / "personal_eval.jsonl"):
+            for line in path.read_text().splitlines():
+                episode = json.loads(line)
+                for block in episode["blocks"]:
+                    for message in block["messages"]:
+                        if message["speaker"] == "user":
+                            for marker in ("permission_id", "valid_until", "task_scope", "delegation_", "https://", "@"):
+                                self.assertNotIn(marker, message["content"], episode["case_id"])
 
     def test_personal_probe_order_cannot_change_writer_requests_or_memory(self):
         try:

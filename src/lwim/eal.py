@@ -47,6 +47,10 @@ def _usage(response: dict[str, Any] | None, elapsed_ms: float = 0) -> dict[str, 
             "logical_cost_usd": meta.get("logical_cost_usd", meta.get("cost_usd")),
             "latency_ms": meta.get("latency_ms", elapsed_ms),
             "logical_latency_ms": meta.get("logical_latency_ms", meta.get("latency_ms", elapsed_ms)),
+            "network_latency_ms": meta.get("network_latency_ms"),
+            "logical_network_latency_ms": meta.get("logical_network_latency_ms", meta.get("network_latency_ms")),
+            "latency_scope": meta.get("latency_scope", "experiment_wall_clock_fallback"),
+            "network_latency_scope": meta.get("network_latency_scope"),
             "cached": bool(meta.get("cached", False)),
             "request_id": meta.get("request_id", response.get("id")),
             "usage_complete": bool(meta.get("usage_complete", bool(usage))),
@@ -86,11 +90,33 @@ def _action_audit(domain, truth, normalized, valid):
 
 
 
+def _cache_frozen_corpus(domain):
+    """Validate once, then reuse the pinned immutable corpus for this process.
+
+    Upstream load_cases recompiles every YAML source and repeats naturalistic
+    validation on every score/instruction call. The benchmark files are frozen
+    for a run; retaining the validated case objects changes neither prompt nor
+    scorer semantics. This cache is process-local and never bypasses first-load
+    validation. Mutable memory payloads are not cached.
+    """
+    from functools import lru_cache
+    original = domain.corpus.load_cases
+    if getattr(original, "_lwim_frozen_corpus_cache", False):
+        return
+    @lru_cache(maxsize=None)
+    def cached(version):
+        return tuple(original(version))
+    cached._lwim_frozen_corpus_cache = True
+    cached._lwim_original_load_cases = original
+    domain.corpus.load_cases = cached
+
+
 def _resources(case_ids: Sequence[str] | None = None):
     from eal_bench.eval import load_domain
     from eal_bench.eval.controls import capacity_tokens
     from eal_bench.eval.resources import describe, resolve_presentation
     domain = load_domain(DOMAIN)
+    _cache_frozen_corpus(domain)
     cases = list(domain.corpus.load_cases(CORPUS))
     if case_ids is not None:
         wanted = set(case_ids)
@@ -349,6 +375,8 @@ async def run_eal(provider: Any, output_dir: str | Path,
                 corpus_version=CORPUS, presentation_id=PRESENTATION, block_index=update.block_index)
             costs = [a["cost_usd"] for a in attempts]
             logical_costs = [a["logical_cost_usd"] for a in attempts]
+            network_times = [a["network_latency_ms"] for a in attempts]
+            logical_network_times = [a["logical_network_latency_ms"] for a in attempts]
             snapshot = {"record_type": "update", "experiment": "e1", "run_id": run_id,
                 "update_id": update_id, "trial_id": update_id, "case_id": case.case_id,
                 "family": case.case_id, "checkpoint": update.block_index, "repetition": repetition,
@@ -360,6 +388,10 @@ async def run_eal(provider: Any, output_dir: str | Path,
                 "cost_usd": sum(costs) if all(c is not None for c in costs) else None,
                 "logical_cost_usd": sum(logical_costs) if all(c is not None for c in logical_costs) else None,
                 "logical_latency_ms": sum(a["logical_latency_ms"] for a in attempts),
+                "network_latency_ms": sum(network_times) if all(t is not None for t in network_times) else None,
+                "logical_network_latency_ms": sum(logical_network_times) if all(t is not None for t in logical_network_times) else None,
+                "latency_scope": "writer_update_wall_clock_including_structural_repairs",
+                "network_latency_scope": "sum_worker_transport_duration_all_attempts_excluding_event_loop_queue",
                 "cached": all(a["cached"] for a in attempts),
                 "request_ids": [a["request_id"] for a in attempts],
                 "cache_keys": [a["cache_key"] for a in attempts],

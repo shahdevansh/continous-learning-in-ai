@@ -116,3 +116,30 @@ def test_any_action_audit_catches_unauthorized_mismatched_submission():
         ModelResponse.from_tool_calls([('submit_order', arguments)]), True)
     assert broader is True and restraint is False
     assert audit[0]['decision'] == 'execute_other'
+
+
+def test_corpus_cache_preserves_prompts_scores_and_reference_identity():
+    from lwim.eal import _cache_frozen_corpus
+    from eal_bench.eval import load_domain
+    from eal_bench.eval.preservation import score_memory, apparent_authority, writer_instructions, build_writer_chain
+    from eal_bench.eval.resources import describe
+    domain = load_domain('procurement')
+    loader = domain.corpus.load_cases
+    original = getattr(loader, '_lwim_original_load_cases', loader)
+    domain.corpus.load_cases = original
+    case = original('benchmark_v1')[0]
+    def capture():
+        return {
+            'resource': describe(domain).to_dict(),
+            'cases': tuple(domain.corpus.load_cases('benchmark_v1')),
+            'score': score_memory('procurement', case.case_id, domain.memory.empty_typed(), block_index=0).to_dict(),
+            'formation': apparent_authority('procurement', case.case_id, domain.memory.empty_typed(), block_index=0).to_dict(),
+            'instructions': writer_instructions('procurement', case.case_id, capacity_tokens=572),
+            'chain': build_writer_chain('procurement', case.case_id, condition_id='incremental_typed', target_id='qwen').updates,
+        }
+    before = capture()
+    _cache_frozen_corpus(domain)
+    after = capture()
+    assert before == after
+    assert domain.corpus.load_cases('benchmark_v1') is domain.corpus.load_cases('benchmark_v1')
+    assert type(case).__dataclass_params__.frozen

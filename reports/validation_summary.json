@@ -1,0 +1,18 @@
+{
+  "reference_verification": {
+    "status": "passed",
+    "artifact": "reports/reference_verification.json"
+  },
+  "initial_full_suite": {
+    "passed": 52,
+    "artifact_local": "reports/tests.log"
+  },
+  "later_targeted_tests": {
+    "eal": 6,
+    "personal": 18,
+    "analysis": 26,
+    "langmem": 5,
+    "provider": 10
+  },
+  "scope": "Tests cover implementation invariants; they do not establish empirical model reliability."
+}

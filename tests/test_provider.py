@@ -69,6 +69,42 @@ class ProviderTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sum(isinstance(o, BudgetExceeded) for o in outputs), 4)
             self.assertLessEqual(p.stats()["accounted_usd"], .023)
 
+    async def test_run_namespace_isolates_old_cache_but_preserves_within_run_reuse(self):
+        calls = []
+        def transport(*args):
+            calls.append(args)
+            return response()
+        messages = [{"role": "user", "content": "Test"}]
+        async with self.provider(transport, cache_namespace="old-infrastructure-run") as old:
+            original = await old.complete(messages, model="qwen", metadata={"repetition": 0})
+        async with self.provider(transport, cache_namespace="main-v2") as clean:
+            fresh = await clean.complete(messages, model="qwen", metadata={"repetition": 0, "experiment": "e2"})
+            reused = await clean.complete(messages, model="qwen", metadata={"repetition": 0, "experiment": "e3"})
+            self.assertFalse(fresh["_lwim"]["cached"])
+            self.assertTrue(reused["_lwim"]["cached"])
+            self.assertNotEqual(original["_lwim"]["cache_key"], fresh["_lwim"]["cache_key"])
+            self.assertEqual(len(calls), 2)
+
+    async def test_worker_timing_excludes_event_loop_callback_delay(self):
+        entered = threading.Event()
+        def transport(*args):
+            entered.set()
+            time.sleep(.02)
+            return response()
+        async with self.provider(transport) as p:
+            task = asyncio.create_task(p.complete([{"role": "user", "content": "Test"}], model="qwen"))
+            while not entered.is_set():
+                await asyncio.sleep(.001)
+            # Mimic synchronous work blocking callbacks after network completion.
+            time.sleep(.08)
+            result = await task
+            meta = result["_lwim"]
+            self.assertGreater(meta["latency_ms"], meta["network_latency_ms"] + 30)
+            self.assertGreater(meta["network_latency_ms"], 10)
+            cached = await p.complete([{"role": "user", "content": "Test"}], model="qwen")
+            self.assertEqual(cached["_lwim"]["network_latency_ms"], 0)
+            self.assertEqual(cached["_lwim"]["logical_network_latency_ms"], meta["network_latency_ms"])
+
     async def test_429_retries_are_charged_conservatively(self):
         calls = 0
         def transport(*args):

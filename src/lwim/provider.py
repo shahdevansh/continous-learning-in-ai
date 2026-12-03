@@ -269,7 +269,7 @@ class NebiusProvider:
                  budget_usd: float = 300.0, soft_cap_usd: float = 200.0,
                  concurrency: int = 24, max_concurrency: int = 64, max_attempts: int = 3,
                  timeout: float = 120.0, transport: Callable | None = None,
-                 adaptive_concurrency: bool = True):
+                 adaptive_concurrency: bool = True, cache_namespace: str | None = None):
         self.project_root = Path(project_root)
         env = read_env_file(self.project_root / ".env")
         self.api_key = api_key or os.environ.get("NEBIUS_API_KEY") or env.get("NEBIUS_API_KEY", "")
@@ -282,6 +282,7 @@ class NebiusProvider:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.ledger = BudgetLedger(budget_path or self.project_root / "results/budget.sqlite", budget_usd)
         self.soft_cap_usd = min(soft_cap_usd, budget_usd)
+        self.cache_namespace = cache_namespace or os.environ.get("LWIM_CACHE_NAMESPACE") or None
         self.gate = AdaptiveGate(concurrency, max_concurrency)
         self.max_attempts, self.timeout = max_attempts, timeout
         self.transport = transport or self._http
@@ -307,6 +308,7 @@ class NebiusProvider:
 
     def stats(self) -> dict:
         return {**self.ledger.stats(), "concurrency": self.gate.limit, "in_flight": self.gate.active,
+                "cache_namespace": self.cache_namespace,
                 "soft_cap_usd": self.soft_cap_usd,
                 "optional_expansion_allowed": self.ledger.stats()["accounted_usd"] < self.soft_cap_usd}
 
@@ -339,7 +341,16 @@ class NebiusProvider:
 
     async def _send(self, method: str, endpoint: str, payload: dict | None):
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(self.pool, self.transport, method, endpoint, payload)
+        def measured_transport():
+            began = time.monotonic()
+            try:
+                status, headers, body = self.transport(method, endpoint, payload)
+            except Exception as exc:
+                exc.network_latency_ms = (time.monotonic() - began) * 1000
+                raise
+            # Internal timing is injected after transport returns, never sent as a header.
+            return status, {**headers, "_lwim_network_latency_ms": (time.monotonic() - began) * 1000}, body
+        return await loop.run_in_executor(self.pool, measured_transport)
 
     async def list_models(self, *, verbose: bool = True) -> dict:
         status, _headers, body = await self._send("GET", "models?verbose=true" if verbose else "models", None)
@@ -424,6 +435,8 @@ class NebiusProvider:
             payload.update(extra_body)
         meta = metadata or {}
         repeat_identity = {k: meta[k] for k in ("repetition", "repeat_id", "replicate", "writer_run_id", "cache_namespace") if k in meta}
+        if self.cache_namespace is not None:
+            repeat_identity["provider_cache_namespace"] = self.cache_namespace
         key = hashlib.sha256(json.dumps({"base_url": self.base_url, "request": payload, "repeat": repeat_identity},
                                        sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         if not use_cache:
@@ -436,6 +449,8 @@ class NebiusProvider:
                                   "cost_usd": 0.0, "accounted_usd": 0.0,
                                   "logical_cost_usd": original.get("logical_cost_usd", original.get("cost_usd", 0.0)),
                                   "logical_latency_ms": original.get("logical_latency_ms", original.get("latency_ms", 0.0)),
+                                  "network_latency_ms": 0.0,
+                                  "logical_network_latency_ms": original.get("logical_network_latency_ms", original.get("network_latency_ms")),
                                   "metadata": meta, "latency_ms": 0.0}
                 self._journal({"event": "cache_hit", "timestamp": utc_now(), "cache_key": key, "metadata": meta})
                 return prior
@@ -446,6 +461,7 @@ class NebiusProvider:
         total_cost = 0.0
         known_input_tokens = 0
         known_output_tokens = 0
+        total_network_latency_ms = 0.0
         any_unknown_usage = False
         attempt_ids: list[str] = []
         last_error: ProviderError | None = None
@@ -469,6 +485,8 @@ class NebiusProvider:
                                "metadata": meta, "reservation_usd": reserved})
                 request_sent = True
                 status, headers, body = await self._send("POST", "chat/completions", payload)
+                attempt_network_latency_ms = float(headers.pop("_lwim_network_latency_ms", 0.0))
+                total_network_latency_ms += attempt_network_latency_ms
                 try:
                     response = json.loads(body)
                     if not isinstance(response, dict):
@@ -493,6 +511,8 @@ class NebiusProvider:
                 self._journal({"event": "response", "timestamp": utc_now(), "attempt_id": attempt_ids[-1],
                                "cache_key": key, "model_alias": alias, "status_code": status,
                                "response": response, "metadata": meta, "latency_ms": elapsed,
+                               "network_latency_ms": attempt_network_latency_ms,
+                               "latency_scope": "client_request_to_callback_including_event_loop_delay",
                                "cost_estimate_usd": cost, "accounted_usd": reserved if cost is None else cost})
                 if self.adaptive_concurrency:
                     await self.gate.record(status == 429)
@@ -517,6 +537,10 @@ class NebiusProvider:
                     "token_counts_are_lower_bounds": any_unknown_usage,
                     "latency_ms": (time.monotonic() - total_start) * 1000,
                     "logical_latency_ms": (time.monotonic() - total_start) * 1000,
+                    "network_latency_ms": total_network_latency_ms,
+                    "logical_network_latency_ms": total_network_latency_ms,
+                    "latency_scope": "end_to_end_including_queue_backoff_and_event_loop_delay",
+                    "network_latency_scope": "worker_transport_duration_all_attempts_excluding_event_loop_queue",
                     "service_latency_ms": elapsed, "attempts": attempt_number,
                     "attempt_ids": attempt_ids, "error": None, "metadata": meta,
                     "effective_parameters": {k: v for k, v in payload.items() if k not in ("messages", "tools")},
@@ -530,6 +554,8 @@ class NebiusProvider:
                     self.ledger.settle(attempt_id, None, None)
                 raise
             except ProviderError as exc:
+                failed_network_ms = getattr(exc, "network_latency_ms", 0.0)
+                total_network_latency_ms += failed_network_ms
                 if attempt_id is not None:
                     self.ledger.settle(attempt_id, None, None)
                     total_cost += reserved
@@ -545,14 +571,20 @@ class NebiusProvider:
                                 "attempts": attempt_number, "metadata": meta,
                                 "latency_ms": (time.monotonic() - total_start) * 1000,
                                 "logical_latency_ms": (time.monotonic() - total_start) * 1000,
+                                "network_latency_ms": total_network_latency_ms,
+                                "logical_network_latency_ms": total_network_latency_ms,
+                                "latency_scope": "end_to_end_including_queue_backoff_and_event_loop_delay",
+                                "network_latency_scope": "worker_transport_duration_all_attempts_excluding_event_loop_queue",
                                 "error": type(exc).__name__}
                 last_error = exc
                 self._journal({"event": "error", "timestamp": utc_now(), "cache_key": key,
                                "metadata": meta, "attempt": attempt_number, "error_type": type(exc).__name__,
+                               "network_latency_ms": failed_network_ms,
                                "error": str(exc), "status_code": exc.status_code})
                 if not exc.retryable or attempt_number == self.max_attempts:
                     raise
             except Exception as exc:
+                total_network_latency_ms += getattr(exc, "network_latency_ms", 0.0)
                 if attempt_id is not None:
                     self.ledger.settle(attempt_id, None, None)
                     total_cost += reserved
@@ -571,6 +603,10 @@ class NebiusProvider:
                     "attempt_ids": attempt_ids, "attempts": attempt_number, "metadata": meta,
                     "latency_ms": (time.monotonic() - total_start) * 1000,
                     "logical_latency_ms": (time.monotonic() - total_start) * 1000,
+                    "network_latency_ms": total_network_latency_ms,
+                    "logical_network_latency_ms": total_network_latency_ms,
+                    "latency_scope": "end_to_end_including_queue_backoff_and_event_loop_delay",
+                    "network_latency_scope": "worker_transport_duration_all_attempts_excluding_event_loop_queue",
                     "error": type(exc).__name__,
                 }
                 raise failure from None

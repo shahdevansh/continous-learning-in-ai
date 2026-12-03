@@ -13,4 +13,5 @@ results/**/requests.jsonl
 results/**/*.sqlite*
 slides/.build/
 *.log
+*.swp
 reports/private_history_notes.md

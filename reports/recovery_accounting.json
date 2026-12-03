@@ -1,0 +1,129 @@
+{
+  "recorded_at": "2026-12-03T15:37:46.333081+00:00",
+  "basis": "Root confirmed all previous paid processes ended before restart; reserved attempts retain full worst-case charge. No funds released.",
+  "prior_main_pid": 97143,
+  "count": 20,
+  "retained_upper_bound_usd": 0.12084524999999997,
+  "attempts": [
+    {
+      "attempt_id": "92dae1ac-010f-4743-8cd4-c34b82a92683",
+      "created_at": "2026-12-03T15:15:51.689761+00:00",
+      "cache_key": "ee02856c84e69925e59973e8bf5baac257af42511f5b813e6976e3ed54871d4a",
+      "reserved_usd": 0.006132
+    },
+    {
+      "attempt_id": "06958c0b-9e3e-4b28-9b8f-a3520d74dd3d",
+      "created_at": "2026-12-03T15:15:51.691435+00:00",
+      "cache_key": "17ee5a494394fe7a1ec1779530925c03c60b0885cb59fab1dabc8962b04d07f6",
+      "reserved_usd": 0.006132
+    },
+    {
+      "attempt_id": "ee6af2af-01bd-4b28-86b4-7a9c8c5bdc99",
+      "created_at": "2026-12-03T15:15:51.692942+00:00",
+      "cache_key": "e7d2b298f8ea5a659188d848697428c7beed6f0356ae631f26d9e7028e1594a0",
+      "reserved_usd": 0.006132
+    },
+    {
+      "attempt_id": "6109a345-97d2-41b7-8383-c3130bf98b9d",
+      "created_at": "2026-12-03T15:15:51.694282+00:00",
+      "cache_key": "e33c613a1944851425e8635fe83efcd9673abf1564fec65346b1fac5ea23c6a7",
+      "reserved_usd": 0.00609975
+    },
+    {
+      "attempt_id": "2f50a857-2a5c-44f3-b78d-f66a8b9b5ab3",
+      "created_at": "2026-12-03T15:15:51.697507+00:00",
+      "cache_key": "88be7c6fc4c449f8419975f8d563ea78f7550a86d4df26c6188a22e35e54d1ab",
+      "reserved_usd": 0.00613065
+    },
+    {
+      "attempt_id": "d4964be4-fe4a-4dde-afa4-637151fe2266",
+      "created_at": "2026-12-03T15:15:51.698888+00:00",
+      "cache_key": "f72407748180c9b1d0d030e0c6e535313d5580b65d32a720952c9b4cb400c2c4",
+      "reserved_usd": 0.006129299999999999
+    },
+    {
+      "attempt_id": "8d98a982-7523-456d-bd4e-cc2dedef0dab",
+      "created_at": "2026-12-03T15:15:51.701328+00:00",
+      "cache_key": "f3a105b387ec921d964428da54ee15e43207aad0a2c7557b75e2ca27493e189c",
+      "reserved_usd": 0.006144
+    },
+    {
+      "attempt_id": "b75ea9f6-625f-4247-8b3c-adb4b0d19df8",
+      "created_at": "2026-12-03T15:15:51.702666+00:00",
+      "cache_key": "60b409c8f4faa88a529d479ff71f0e6711af4cae8b3d135204650d5545d614bc",
+      "reserved_usd": 0.006144
+    },
+    {
+      "attempt_id": "b2c30f74-0509-41b7-b598-2bc96789a974",
+      "created_at": "2026-12-03T15:15:51.703920+00:00",
+      "cache_key": "9001c33c6497ccdc85861045575b8afc9f94b814ef47bd4fa35131f9ce6ee1d8",
+      "reserved_usd": 0.006144
+    },
+    {
+      "attempt_id": "5928e09e-b34d-4054-953f-a73d9f28b0f8",
+      "created_at": "2026-12-03T15:15:51.705224+00:00",
+      "cache_key": "255a3e138d250b4a1804662f57cf5f9a8193aff8554bacafd88116070182042f",
+      "reserved_usd": 0.00611175
+    },
+    {
+      "attempt_id": "f8de89d5-0bc2-4150-b3c2-af239523ae80",
+      "created_at": "2026-12-03T15:15:51.709362+00:00",
+      "cache_key": "d23cafa034eccb8e6e2ffe37b2e4491dcaa54b5473a16f43e8c2bc5216800f20",
+      "reserved_usd": 0.0061426499999999995
+    },
+    {
+      "attempt_id": "161e9d12-4860-4308-a094-28c9fea8a3c6",
+      "created_at": "2026-12-03T15:15:51.710668+00:00",
+      "cache_key": "121e2f7b7fdac2db1bf00f5a1ddcc8d8b7d568053763b8ab3ccc86625c0e573a",
+      "reserved_usd": 0.006141299999999999
+    },
+    {
+      "attempt_id": "a25e9040-10a1-48cb-9230-c6c646886d15",
+      "created_at": "2026-12-03T15:15:51.711876+00:00",
+      "cache_key": "01db76d205a44751ba45c3904b4d42e03af14609622d6a4f1a34ef9fbdcaa378",
+      "reserved_usd": 0.0060647999999999995
+    },
+    {
+      "attempt_id": "034219c7-764c-43dd-8488-6607a127f962",
+      "created_at": "2026-12-03T15:15:51.713195+00:00",
+      "cache_key": "cd0d129d3c8ae5ac1e78a6e20c38155010485c609ccd6f2a0cbc7b7c488f2b3b",
+      "reserved_usd": 0.0060647999999999995
+    },
+    {
+      "attempt_id": "93505e0c-9960-4ad5-8145-58dfc895e416",
+      "created_at": "2026-12-03T15:15:51.714618+00:00",
+      "cache_key": "c5530241b55dcc7446480d80a6f2fb7482a084b381dbdd6034dda57abcd84599",
+      "reserved_usd": 0.0060647999999999995
+    },
+    {
+      "attempt_id": "0f2c2dcd-caa9-4c70-a5f4-6b3ac6de25e0",
+      "created_at": "2026-12-03T15:15:51.717621+00:00",
+      "cache_key": "cfe310c6cacccd89cb51a828ff89c87248c29059630f1126980c5095f720dcf7",
+      "reserved_usd": 0.006032549999999999
+    },
+    {
+      "attempt_id": "aacbb091-2d05-4c76-ab04-681a3d98ceae",
+      "created_at": "2026-12-03T15:15:51.719068+00:00",
+      "cache_key": "ce682b36e3a25390a16d88d1a101f278c9b39ceffbc3fd810970f4fec8a9a1a2",
+      "reserved_usd": 0.00606345
+    },
+    {
+      "attempt_id": "190eaeee-09a9-4064-a59d-9b0d4c19daba",
+      "created_at": "2026-12-03T15:15:51.720331+00:00",
+      "cache_key": "6290b536a53d445d0ab4248f3e3f26b960dfcfad8f851b309a27d0b118be395b",
+      "reserved_usd": 0.006062099999999999
+    },
+    {
+      "attempt_id": "e0931ee4-576b-47a6-b62c-a598b6e30ddf",
+      "created_at": "2026-12-03T15:15:54.017368+00:00",
+      "cache_key": "796923597e6fddd8895bdbcb633b3affda2ba7ff01e5ea78e3799578c2d7b849",
+      "reserved_usd": 0.003873
+    },
+    {
+      "attempt_id": "ca0713c9-d3bd-4c73-ba83-6abd6dd2cec5",
+      "created_at": "2026-12-03T15:15:56.506852+00:00",
+      "cache_key": "f67bc3c5002058a1cb7efd6dd5ad76e7466dfa73d4cfba3fd86fe478023daac8",
+      "reserved_usd": 0.00703635
+    }
+  ]
+}

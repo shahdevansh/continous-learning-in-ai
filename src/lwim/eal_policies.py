@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-PROTOCOL_VERSION = "lwim_eal_langmem_events_v3"
+PROTOCOL_VERSION = "lwim_eal_langmem_events_recovery_v4"
 POLICIES = ("rolling", "typed", "event")
 
 

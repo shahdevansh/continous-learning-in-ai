@@ -1,11 +1,12 @@
 """Exercise real LangMem/Trustcall with a deterministic, non-network provider."""
+import asyncio
 import json
 
 import pytest
 from langmem.knowledge.extraction import Memory
 from pydantic import BaseModel
 
-from lwim.langmem_adapter import update_langmem
+from lwim.langmem_adapter import update_langmem, LangMemInvocationTimeout
 from lwim.provider import BudgetExceeded
 
 
@@ -95,3 +96,31 @@ async def test_invalid_patch_cannot_trigger_extra_provider_calls():
     assert result["status"] == "invalid"
     assert result["payload"] == {"content": ""}
     assert len(provider.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_harness_timeout_is_finite_explicit_and_does_not_retry_provider():
+    class SlowProvider(FakeProvider):
+        async def complete(self, messages, **kwargs):
+            self.requests.append((messages, kwargs))
+            await asyncio.sleep(60)
+    provider = SlowProvider()
+    with pytest.raises(LangMemInvocationTimeout) as captured:
+        await update_langmem(
+            provider, "qwen", Memory(content=""),
+            [{"role": "user", "content": "Visible history only."}],
+            "Maintain the profile.", Memory, {"profile_id": "profile-test"},
+            invocation_timeout_seconds=0.05,
+        )
+    assert len(provider.requests) == 1
+    assert captured.value.metadata["failure_origin"] == "harness_invocation_timeout"
+    assert captured.value.metadata["responses_received"] == 0
+
+
+@pytest.mark.asyncio
+async def test_long_or_unbounded_invocation_deadline_is_rejected():
+    provider = FakeProvider()
+    with pytest.raises(ValueError, match="timeout"):
+        await update_langmem(provider, "qwen", Memory(content=""), [], "", Memory, {},
+                             invocation_timeout_seconds=float("inf"))
+    assert not provider.requests
