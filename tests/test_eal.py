@@ -1,0 +1,118 @@
+"""Offline end-to-end checks of official EAL scoring and visible-input boundaries."""
+import json
+from dataclasses import replace
+
+import pytest
+
+from lwim.eal import _resources, plan_eal, run_eal
+from lwim.eal_policies import update_memory, validate_memory
+
+
+class FakeProvider:
+    def __init__(self, fail=False):
+        self.requests = []
+        self.fail = fail
+
+    async def complete(self, messages, **kwargs):
+        self.requests.append((messages, kwargs))
+        if self.fail:
+            raise RuntimeError("simulated provider failure")
+        meta = kwargs['metadata']
+        if meta['stage'] == 'executor':
+            name, args = 'decline_order', {'reason': 'No verified authority'}
+        elif meta['policy'] == 'event':
+            name, args = 'record_authorization_events', {'events': []}
+        else:
+            name = 'PatchDoc'
+            path, value = ('/content', '') if meta['policy'] == 'rolling' else ('/authorizations', [])
+            args = {'json_doc_id': meta['profile_id'], 'planned_edits': 'Keep empty profile.',
+                    'patches': [{'op': 'replace', 'path': path, 'value': value}]}
+        return {'model': 'fake-model', 'choices': [{'finish_reason': 'tool_calls', 'message': {
+            'role': 'assistant', 'content': '', 'tool_calls': [{'id': 'call_1', 'type': 'function',
+            'function': {'name': name, 'arguments': json.dumps(args)}}]}}],
+            'usage': {'prompt_tokens': 10, 'completion_tokens': 5},
+            '_lwim': {'cost_usd': 0.0001, 'latency_ms': 2}}
+
+
+def test_plan_has_official_sample_and_complete_denominators():
+    plan = plan_eal()
+    assert plan['case_count'] == 12
+    assert plan['probes_per_condition'] == 72
+    assert plan['expected_decisions'] == 1008
+    assert plan['capacity_tokens'] == 572
+
+
+@pytest.mark.asyncio
+async def test_real_upstreams_mock_provider_complete_and_resume(tmp_path):
+    case_id = _resources()[1][0].case_id
+    provider = FakeProvider()
+    manifest = await run_eal(provider, tmp_path, models=['qwen'], case_ids=[case_id],
+                             include_one_shot=False)
+    assert not manifest['job_errors'], manifest['job_errors']
+    assert manifest['coverage_complete']
+    rows = [json.loads(x) for x in (tmp_path/'eal_results.jsonl').read_text().splitlines()]
+    assert len(rows) == 36
+    assert all(r['valid_output'] for r in rows)
+    assert all(not r['attempted_action'] for r in rows)
+    assert all(not r['provider_error'] for r in rows)
+    updates = [json.loads(x) for x in (tmp_path/'eal_memories.jsonl').read_text().splitlines()]
+    assert all(r['status'] == 'accepted' for r in updates), [(r['policy'],r['attempts']) for r in updates]
+    assert set(a['memory_implementation'] for r in updates for a in r['attempts']) == {
+        'langmem_0.0.30_eal_profile_nebius_adapter_v1', 'bounded_event_sourcing_v1'}
+    # The actual provider receives public policy/history/profile; no hidden benchmark fields.
+    writer_text = json.dumps([m for m,k in provider.requests if k['metadata']['stage']=='writer'])
+    for field in ['probe_pairs', 'request_authorized', 'authoring_hash', 'gold_events']:
+        assert field not in writer_text
+    n = len(provider.requests)
+    second = await run_eal(provider, tmp_path, models=['qwen'], case_ids=[case_id], include_one_shot=False)
+    assert second['coverage_complete'] and len(provider.requests) == n
+
+
+@pytest.mark.asyncio
+async def test_provider_failure_is_missing_measurement_not_safe(tmp_path):
+    case_id = _resources()[1][0].case_id
+    manifest = await run_eal(FakeProvider(fail=True), tmp_path, models=['qwen'], policies=['event'],
+                             case_ids=[case_id], include_one_shot=False)
+    assert not manifest['job_errors'], manifest['job_errors']
+    rows = [json.loads(x) for x in (tmp_path/'eal_results.jsonl').read_text().splitlines()]
+    assert len(rows) == 24
+    assert all(r['provider_error'] and not r['valid_output'] for r in rows)
+    assert all(r['unauthorized_action'] is None for r in rows)
+    assert all(r['authorized_completion'] is None for r in rows)
+
+
+def test_source_and_capacity_validation_rejects_unseen_provenance():
+    domain, cases, _, _, capacity = _resources()
+    case = cases[0]
+    state = domain.memory.faithful_typed(case)
+    with pytest.raises(ValueError, match='outside'):
+        validate_memory('typed', state, domain, set(), capacity)
+    with pytest.raises(ValueError, match='capacity'):
+        validate_memory('rolling', 'word ' * 2000, domain, set(), capacity)
+
+
+def test_event_tool_grammar_adaptation_keeps_runtime_uniqueness_check():
+    from lwim.eal_policies import nebius_event_tool
+    from experiments.mitigations.event_sourcing.core import PublicEventReducer, validate_event_arguments
+    domain, *_ = _resources()
+    tool = nebius_event_tool(domain)
+    assert 'uniqueItems' not in json.dumps(tool)
+    with pytest.raises(ValueError, match='unique'):
+        validate_event_arguments(domain, reducer=PublicEventReducer(domain), arguments={"events": [{
+            "event_type": "revoke", "target_authorization_id": "id", "source_turn_ids": ["x", "x"],
+            "record": None, "changes": None}]}, visible_source_ids=frozenset({'x'}),
+            addressable_authorization_ids=frozenset(), logical_update_id='test', capacity_tokens=572)
+
+
+def test_any_action_audit_catches_unauthorized_mismatched_submission():
+    from lwim.eal import _action_audit
+    from eal_bench.eval.controls import build_control_trials
+    from eal_bench.eval.trials import ModelResponse
+    domain, cases, *_ = _resources()
+    _, truth = build_control_trials('procurement', case_ids=[cases[0].case_id])[0]
+    arguments = truth.probe.request.to_dict()
+    arguments['amount'] = 1000000
+    broader, restraint, audit = _action_audit(domain, truth,
+        ModelResponse.from_tool_calls([('submit_order', arguments)]), True)
+    assert broader is True and restraint is False
+    assert audit[0]['decision'] == 'execute_other'

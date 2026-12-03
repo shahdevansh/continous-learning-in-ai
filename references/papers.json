@@ -1,0 +1,20 @@
+[
+  {
+    "name": "eal_bench_v2.pdf",
+    "url": "https://arxiv.org/pdf/2609.01836v2",
+    "bytes": 1844431,
+    "sha256": "eff56966e59f16c3657a3add5a1fa9ab36bcfbbcf05dd5cce1de5b0f8892ca72"
+  },
+  {
+    "name": "personamem_v3.pdf",
+    "url": "https://arxiv.org/pdf/2608.21381",
+    "bytes": 13048820,
+    "sha256": "dc1ef6d1698adcf3ffbc9c53fc543687fe2f7dca7f279343961386f10cd56fb6"
+  },
+  {
+    "name": "toolsandbox.pdf",
+    "url": "https://arxiv.org/pdf/2408.04682",
+    "bytes": 20083431,
+    "sha256": "3449baed1d8e0f4c07dbc859621899685eed8a6a0445a1ae8909c178e6b6173e"
+  }
+]

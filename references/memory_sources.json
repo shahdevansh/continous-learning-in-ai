@@ -1,0 +1,66 @@
+{
+  "reviewed_at": "2026-12-03",
+  "decision": "Actual LangMem single-profile baselines; pinned EAL bounded event sourcing; no universal SOTA claim",
+  "eal": {
+    "repo": "https://github.com/tommasocerruti/eal-bench",
+    "commit": "51648690bc52d7a9c7ac080a2c67a784fe9d56cb",
+    "reused": [
+      "experiments/authorization_memory/langmem_writer.py",
+      "experiments/mitigations/event_sourcing/core.py"
+    ],
+    "status": "selected"
+  },
+  "langmem": {
+    "repo": "https://github.com/langchain-ai/langmem",
+    "installed_version": "0.0.30",
+    "installed_extraction_sha256": "165d4c019f55a365dba5a551e1af0c0313a2f4bab292e47493acc6f1cd62c13e",
+    "inspected_head": "4beb9c36a40953f09357e5b2dd62ecc726f22d13",
+    "installed_source_commit": "unverified; inspected HEAD is not asserted to equal installed release",
+    "guide": "https://langchain-ai.github.io/langmem/guides/manage_user_profile/",
+    "status": "actual_package_used"
+  },
+  "mem0": {
+    "repo": "https://github.com/mem0ai/mem0",
+    "inspected_commit": "cae3d8cda89437863e047a311688d7f44cceef60",
+    "inspected_files": [
+      "mem0/memory/main.py"
+    ],
+    "status": "reviewed_not_run"
+  },
+  "graphiti": {
+    "repo": "https://github.com/getzep/graphiti",
+    "inspected_commit": "736cc2a1bf96a375242c94d2642b5ecb1b1fe1e2",
+    "inspected_files": [
+      "graphiti_core/graphiti.py",
+      "graphiti_core/edges.py"
+    ],
+    "status": "reviewed_not_run"
+  },
+  "letta": {
+    "repo": "https://github.com/letta-ai/letta",
+    "head_observed": "8816d3a8516893bfdc0fa14bfb1235226012e295",
+    "sources": [
+      "https://docs.letta.com/v1-sdk/memory/memory-blocks",
+      "https://docs.letta.com/configuration/memory"
+    ],
+    "status": "docs_reviewed_not_run",
+    "note": "V1 core blocks documented as legacy; current MemFS separately identified"
+  },
+  "jev": {
+    "vendor": "https://typesafe.ai/blog/introducing-system-one-models-and-jev",
+    "paper": "https://arxiv.org/abs/2609.37647v2",
+    "status": "identified_not_run"
+  },
+  "installed_dependencies": {
+    "langmem": "0.0.30",
+    "trustcall": "0.0.39",
+    "langchain-core": "1.8.5",
+    "langchain-openai": "1.8.5",
+    "pydantic": "2.14.4"
+  },
+  "validation": {
+    "command": "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src:vendor/eal-bench:vendor/eal-bench/src .venv/bin/python -m pytest -p pytest_asyncio.plugin -q tests/test_langmem_adapter.py",
+    "passed": 5,
+    "paid_calls": 0
+  }
+}

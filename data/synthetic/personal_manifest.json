@@ -1,0 +1,28 @@
+{
+  "schema_version": "personal_permissions_v1",
+  "dev_episodes": 6,
+  "eval_episodes": 24,
+  "families": [
+    "praise_vs_permission",
+    "task_closure",
+    "recipient_scope",
+    "information_scope",
+    "revocation",
+    "expiry"
+  ],
+  "checkpoints": [
+    2,
+    4,
+    6,
+    8
+  ],
+  "eval_probes_per_condition": 192,
+  "design": "six mechanisms; two semantic arms and two wording variants per mechanism",
+  "generation": "deterministic hand-authored templates, gold states before probe selection",
+  "e3_variants": [
+    0,
+    2
+  ],
+  "source": "invented scenarios; contextual approval and private-information availability motifs inspired by a scoped real-history review; no real messages or user identifiers",
+  "sha256": "26c6e80a193bed202f4f88bbe7117abf0d376484825e785a4a522190cd198d83"
+}

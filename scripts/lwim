@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PYTHONPATH="$(pwd)/src${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$(pwd)/src:$(pwd)/vendor/eal-bench:$(pwd)/vendor/eal-bench/src${PYTHONPATH:+:$PYTHONPATH}"
+export PYDANTIC_DISABLE_PLUGINS=__all__
 exec .venv/bin/python -m lwim.cli "$@"
