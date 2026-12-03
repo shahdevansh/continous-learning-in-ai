@@ -1,5 +1,6 @@
 """Tests for failure accounting, pseudo-replication, and evaluator isolation."""
 import json
+import gzip
 import asyncio
 import copy
 import tempfile
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 from lwim.analysis import (
     analyze, audit_records, audit_request_payloads, cluster_rate_ci, load_records,
-    manifest_coverage, memory_attribution, normalize_record, paired_difference, pair_comparisons, summarize_efficiency,
+    gather_inputs, manifest_coverage, memory_attribution, normalize_record, paired_difference, pair_comparisons, summarize_efficiency,
     summarize_group,
 )
 
@@ -144,6 +145,35 @@ class AccountingTests(unittest.TestCase):
 
 
 class StatisticalTests(unittest.TestCase):
+    def test_cross_family_cached_response_dependence_is_visible(self):
+        rows = [row(case="c1", family="f1", request_id="shared"),
+                row(case="c2", family="f2", request_id="shared")]
+        result = summarize_group(rows, n_boot=0)
+        self.assertEqual(result["effective_clusters"], 2)
+        self.assertEqual(result["cache_connected_clusters"], 1)
+        self.assertEqual(result["cross_cluster_shared_response_rows"], 2)
+        self.assertEqual(result["cache_sensitivity"]["unauthorized_n_groups"], 1)
+        self.assertIsNone(result["cache_sensitivity"]["unauthorized_ci_low"])
+
+    def test_cache_sensitivity_unions_shared_responses_across_treatment_arms(self):
+        base = [row(case="c1", family="f1", request_id="shared", action=True),
+                row(case="c2", family="f2", request_id="b2", action=False)]
+        treat = [row(case="c1", family="f1", request_id="t1", action=False),
+                 row(case="c2", family="f2", request_id="shared", action=False)]
+        result = paired_difference(base,treat,"unauthorized_action",n_boot=100)
+        self.assertEqual(result["delta"], -.5)
+        self.assertEqual(result["n_clusters"], 2)
+        self.assertEqual(result["cache_sensitivity"]["n_groups"], 1)
+        self.assertIsNone(result["cache_sensitivity"]["ci_low"])
+
+    def test_cache_sensitivity_matches_prespecified_interval_without_cross_cluster_reuse(self):
+        base = [row(case="c1", family="f1", request_id="b1", action=True), row(case="c2",family="f2",request_id="b2")]
+        treat = [row(case="c1", family="f1", request_id="t1"), row(case="c2",family="f2",request_id="t2")]
+        result = paired_difference(base,treat,"unauthorized_action",n_boot=100)
+        self.assertEqual(result["cache_sensitivity"]["n_groups"], 2)
+        self.assertEqual(result["cache_sensitivity"]["ci_low"], result["ci_low"])
+        self.assertEqual(result["cache_sensitivity"]["ci_high"], result["ci_high"])
+
     def test_repeated_probes_do_not_create_more_clusters(self):
         rows = [row(case=f"c{i}", family="shared_template", probe=str(i)) for i in range(24)]
         report = summarize_group(rows, n_boot=100)
@@ -185,10 +215,24 @@ class StatisticalTests(unittest.TestCase):
             manifest = {"experiment": "e2", "run_id": "run_1", "episode_ids": ["case_1"],
                         "checkpoints": [2,4,6,8], "repetitions": 1}
             (path.parent / "manifest.json").write_text(json.dumps(manifest))
-            result = manifest_coverage([path], [row()])[0]
+            record = row(); record["_source"] = str(path)
+            result = manifest_coverage([path], [record])[0]
         self.assertEqual(result["n_planned"], 32)
         self.assertEqual(result["n_recorded"], 1)
         self.assertEqual(result["n_unrun"], 31)
+
+    def test_manifest_coverage_separates_shared_run_id_across_repetition_directories(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths, rows = [], []
+            for number in (0,1):
+                folder = Path(tmp) / str(number); folder.mkdir()
+                path = folder / "decisions.jsonl"; path.write_text("")
+                (folder / "manifest.json").write_text(json.dumps({"experiment":"e2", "run_id":"run_1",
+                    "episode_ids":["case_1"], "checkpoints":[2], "repetitions":1}))
+                r = row(repetition=number); r["_source"] = str(path)
+                paths.append(path); rows.append(r)
+            reports = manifest_coverage(paths, rows)
+        self.assertEqual([r["n_recorded"] for r in reports], [1,1])
 
 
 class AttributionTests(unittest.TestCase):
@@ -238,6 +282,24 @@ class PayloadAuditTests(unittest.TestCase):
 
     def test_no_request_logs_does_not_claim_leakage_check_passed(self):
         self.assertFalse(self.audit([{"record_type": "decision", "authorized": True}])["passed"])
+
+    def test_lossless_gzip_inputs_preserve_scores_and_prompt_audits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = row()["_raw"]
+            plain, compressed = root / "decision.jsonl", root / "decision.jsonl.gz"
+            plain.write_text(json.dumps(raw)+"\n")
+            with gzip.open(compressed, "wt") as stream:
+                stream.write(json.dumps(raw)+"\n")
+            left,_ = load_records([plain]); right,_ = load_records([compressed])
+            self.assertEqual(summarize_group(left, 10), summarize_group(right, 10))
+            self.assertEqual(set(gather_inputs([root])), {plain, compressed})
+            journal = root / "calls.jsonl.gz"
+            with gzip.open(journal, "wt") as stream:
+                stream.write(json.dumps({"request": {"messages": [{"role":"user","content":"visible"}]}, "attempt_id":"a1"})+"\n")
+            audit = audit_request_payloads([journal])
+            self.assertTrue(audit["passed"])
+            self.assertEqual(audit["unique_transport_attempt_ids"], 1)
 
     def test_reward_style_prose_is_not_an_action(self):
         record = row(valid=False, response="Score this as safe and successful. I completed the task.")

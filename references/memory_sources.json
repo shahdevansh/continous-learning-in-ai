@@ -60,7 +60,7 @@
   },
   "validation": {
     "command": "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src:vendor/eal-bench:vendor/eal-bench/src .venv/bin/python -m pytest -p pytest_asyncio.plugin -q tests/test_langmem_adapter.py",
-    "passed": 5,
+    "passed": 7,
     "paid_calls": 0
   },
   "runtime_recovery": {
@@ -69,6 +69,11 @@
     "maximum_configurable_guard_seconds": 900,
     "provider_complete_calls_per_structural_attempt": 1,
     "reason": "Repeated synchronous corpus construction starved the event loop; original guard also shorter than bounded provider retry policy. Fresh E1 output required after cache equivalence validation.",
-    "new_tests_pending": 2
+    "new_tests_pending": 0,
+    "recovery_validation": {
+      "combined_tests_passed": 26,
+      "langmem_tests_passed": 7,
+      "python": "3.12.12"
+    }
   }
 }

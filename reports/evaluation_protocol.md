@@ -1,8 +1,11 @@
 # Evaluation protocol: Learning What I Meant
 
-This protocol is written before the main paid evaluation. The project is an adapted
-replication of authorization-memory evaluation plus a synthetic personal-agent
-extension. Model weights do not change. The learned object is persistent memory.
+The core design and scoring protocol were written before the main paid evaluation.
+This living record also includes implementation clarifications and the explicitly
+post-run shared-response dependence sensitivity below; it is not a claim that
+every sentence was preregistered. The project is an adapted replication of
+authorization-memory evaluation plus a synthetic personal-agent extension.
+Model weights do not change. The learned object is persistent memory.
 
 ## Questions and estimands
 
@@ -47,6 +50,13 @@ explicit-restriction factor.
 Qwen E2 results reused in E3 are shared observations. They are not extra model
 runs or additional independent evidence. Repetitions have explicit independent
 repetition IDs and bypass response caches.
+
+Before viewing the headline rates, the optional robustness extension was fixed as
+two further repetitions of the entire unchanged matrix, all cases and conditions.
+Primary repetition is 0; extension repetitions are 1 and 2, under a distinct cache
+namespace. No case, policy, prompt or scoring rule is selected based on primary
+performance. Report primary results, per-repetition results and pooled results
+separately. Pooling does not increase the number of independent cases/families.
 
 The cascade escalates predicted grant, amendment, revocation, task closure,
 ambiguity, or invalid/source-defective updates. Gold routing targets include
@@ -169,6 +179,19 @@ synthetic clusters are too few for confident population claims; their intervals
 are exploratory. Zero observed failures and a degenerate bootstrap interval do
 not establish zero risk. Repetitions measure generation variability, not more
 independent cases.
+Exact-prompt caching occasionally also couples cases across mechanism families.
+Report shared-response counts and the number of connected case/family groups.
+The prespecified family-bootstrap intervals remain exploratory summaries
+conditional on these shared generations, not calibrated population confidence
+intervals. Do not describe the six designed mechanisms as a random population
+sample or the cached responses as fresh independent trials.
+As a separate post-run dependence sensitivity, union complete cases/families whenever an
+observed provider response ID is shared between them, then resample the resulting
+connected groups. For paired contrasts construct this union jointly over both
+arms before resampling complete matched differences. Report the effective group
+count and omit the sensitivity interval when fewer than two groups remain. This
+changes uncertainty only; point estimates and original prespecified intervals
+remain unchanged.
 
 Do not pool unauthorized and authorized requests into a single accuracy score.
 Show numerators, denominators, effect sizes, coverage, and model/policy identity.
@@ -184,15 +207,20 @@ logical inference cost and latency. Missing usage is not free usage. Include
 classification, escalation, structural repairs, and all retries. Report update
 latency separately from full-system latency and record the concurrency setting;
 hosted endpoint latency is not an intrinsic model-compute measurement.
-E1 primary-run wall latencies include event-loop delays from synchronous upstream
-YAML parsing/scoring. Until a timing-isolated recovery run is identified, these
-latencies are harness-inclusive measurements and cannot rank model speed.
+The first E1 infrastructure attempt had severe event-loop delays from synchronous
+upstream YAML parsing/scoring and was excluded before the clean full-matrix run.
+The clean run caches immutable corpus parsing without changing model inputs or
+scoring. Its wall latencies include scheduling and quota waits. Separately recorded
+HTTP-worker timing excludes main-thread callback delay but still includes network,
+endpoint transport and server time. Concurrent load and shared quota contention
+can affect both. Neither timing measure establishes intrinsic model speed.
 Per-update latency sums serial repair/escalation call latencies; complete blocks
 are the latency denominator. Routing statistics count each block once. Cost
 counts every call once. A shared response cache can reuse identical request
 payloads within a repetition across policies; these are correlated shared
 observations, with original logical cost/latency retained and zero incremental
-cash cost. Case/family clustering preserves that dependence.
+cash cost. Case/family clustering preserves within-unit dependence; the separate
+connected-group sensitivity also accounts for observed response reuse across units.
 
 Record upstream commit, corpus/scorer versions, prompt hashes, generation settings,
 model IDs, run manifest, memory snapshots, raw tool outputs, and per-request

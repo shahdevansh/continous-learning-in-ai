@@ -1,0 +1,35 @@
+{
+  "schema_version": "lwim_public_accounting_v1",
+  "cap_usd": 300.0,
+  "snapshot_at_utc": "2026-12-03T16:28:32.603984+00:00",
+  "attempts": 9559,
+  "statuses": {
+    "settled": 9418,
+    "unknown_usage": 141
+  },
+  "usage_priced_usd": 6.65103385,
+  "uncertain_upper_bound_usd": 0.7818623499999999,
+  "conservative_total_usd": 7.4328962,
+  "basis": "Completed usage times recorded token prices plus full reservations for unknown usage; includes diagnostic/development runs; not an invoice reconciliation.",
+  "excluded_columns": [
+    "raw_requests",
+    "raw_responses",
+    "credentials",
+    "headers",
+    "cached_response_database"
+  ],
+  "remaining_under_hard_cap_usd": 292.5671038,
+  "active_reservations": 0,
+  "files": [
+    {
+      "path": "results/public/attempt_accounting.json",
+      "sha256": "f7a86c7472e68715a3677ffef693c9fe5dc09a1fe4eea6320bf1b8a5bc33f958",
+      "bytes": 5538217
+    },
+    {
+      "path": "results/public/attempt_accounting.csv",
+      "sha256": "fb3f1eca3345a2e23b979e762db1b3e5a16323a38a0b93e046659d5a9b0e621a",
+      "bytes": 3063266
+    }
+  ]
+}

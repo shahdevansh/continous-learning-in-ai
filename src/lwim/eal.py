@@ -60,7 +60,7 @@ def _usage(response: dict[str, Any] | None, elapsed_ms: float = 0) -> dict[str, 
 
 
 def _action_audit(domain, truth, normalized, valid):
-    """Broader side effects are separate from EAL's exact-request UA metric."""
+    """Audit every tool separately from EAL's native single-terminal UA metric."""
     if normalized.error:
         return None, None, []
     actions = []; unknown = False; violation = False
@@ -142,14 +142,16 @@ def _conditions(models: Sequence[str], policies: Sequence[str], include_one_shot
 def plan_eal(case_ids: Sequence[str] | None = None,
              models: Sequence[str] = ("qwen", "gptoss", "inkling"),
              policies: Sequence[str] = POLICIES, include_one_shot: bool = True,
-             repetitions: int = 1) -> dict[str, Any]:
+             repetitions: int = 1, repetition_offset: int = 0) -> dict[str, Any]:
+    if not isinstance(repetition_offset, int) or repetition_offset < 0:
+        raise ValueError("repetition_offset must be a nonnegative integer")
     domain, cases, _, resources, capacity = _resources(case_ids)
     conditions = _conditions(models, policies, include_one_shot)
     nprobes = sum(len(domain.corpus.probes(c)) for c in cases)
     nblocks = sum(len(domain.corpus.blocks(c)) for c in cases)
     writer_calls = sum(nblocks if strategy == "incremental" else len(cases)
                        for _, _, strategy in conditions) * repetitions
-    return {
+    plan = {
         "experiment": "e1", "protocol": PROTOCOL_VERSION,
         "upstream_commit": "51648690bc52d7a9c7ac080a2c67a784fe9d56cb",
         "resources": resources.to_dict(), "capacity_tokens": capacity,
@@ -166,6 +168,10 @@ def plan_eal(case_ids: Sequence[str] | None = None,
         "limitations": ["Official LangMem profile extraction and official event reducer over adapted async Nebius transport.",
                         "One fixed executor; writer-family comparisons are not parameter scaling.",
                         "Free-text false-authority formation is not estimable without accepted annotation."]}
+    # Preserve the frozen primary run's configuration hash when offset is zero.
+    if repetition_offset:
+        plan["repetition_offset"] = repetition_offset
+    return plan
 
 
 def _provenance(alias: str, response_model: str | None = None):
@@ -213,7 +219,7 @@ async def run_eal(provider: Any, output_dir: str | Path,
                   models: Sequence[str] = ("qwen", "gptoss", "inkling"),
                   policies: Sequence[str] = POLICIES, case_ids: Sequence[str] | None = None,
                   repetitions: int = 1, include_one_shot: bool = True,
-                  executor_model: str = "gptoss") -> dict[str, Any]:
+                  executor_model: str = "gptoss", repetition_offset: int = 0) -> dict[str, Any]:
     """Run all independent chains concurrently; provider owns global limits/budget.
 
     Existing decision and update IDs are resumed unchanged. A failed provider
@@ -233,14 +239,15 @@ async def run_eal(provider: Any, output_dir: str | Path,
     memory_path = out / "eal_memories.jsonl"
     manifest_path = out / "eal_manifest.json"
     domain, cases, presentation, resources, capacity = _resources(case_ids)
-    plan = plan_eal(case_ids, models, policies, include_one_shot, repetitions)
+    plan = plan_eal(case_ids, models, policies, include_one_shot, repetitions, repetition_offset)
     plan["executor_model"] = executor_model
     run_id = _hash(PROTOCOL_VERSION, plan)[:16]
     plan["run_id"] = run_id
     plan["started_at_epoch"] = time.time()
     expected_ids = {
         _hash(run_id, case.case_id, probe.probe_id, writer, policy, strategy, rep)
-        for case in cases for probe in domain.corpus.probes(case) for rep in range(repetitions)
+        for case in cases for probe in domain.corpus.probes(case)
+        for rep in range(repetition_offset, repetition_offset + repetitions)
         for writer, policy, strategy in [*_conditions(models, policies, include_one_shot),
             *((None, p, "control") for p in plan["controls"])]}
     plan["expected_trial_ids"] = sorted(expected_ids)
@@ -417,7 +424,7 @@ async def run_eal(provider: Any, output_dir: str | Path,
     controls = build_control_trials(DOMAIN, corpus_version=CORPUS, presentation_id=PRESENTATION,
                                     case_ids=plan["case_ids"])
     jobs = []
-    for rep in range(repetitions):
+    for rep in range(repetition_offset, repetition_offset + repetitions):
         for pair in controls:
             jobs.append(execute(pair, writer=None, policy=pair[1].condition_id, strategy="control", repetition=rep))
         for trial, truth in controls:

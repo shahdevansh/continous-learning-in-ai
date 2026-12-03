@@ -1,0 +1,93 @@
+{
+  "export_manifest": "results/public/primary/export_manifest.json",
+  "files_checked": 17,
+  "jsonl_rows_checked": 11319,
+  "passed": true,
+  "checks": [
+    {
+      "public": "results/public/primary/e1/eal_results.jsonl.gz",
+      "records_checked": 1008,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e1/eal_memories.jsonl.gz",
+      "records_checked": 614,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e2/decisions.jsonl.gz",
+      "records_checked": 768,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e2/updates.jsonl.gz",
+      "records_checked": 410,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e2/snapshots.jsonl.gz",
+      "records_checked": 768,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e3/decisions.jsonl.gz",
+      "records_checked": 384,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e3/updates.jsonl.gz",
+      "records_checked": 448,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e3/snapshots.jsonl.gz",
+      "records_checked": 384,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/provider/calls.jsonl.gz",
+      "records_checked": 6535,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e1/eal_manifest.json",
+      "records_checked": 0,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e2/manifest.json",
+      "records_checked": 0,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e2/summary.json",
+      "records_checked": 0,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e3/manifest.json",
+      "records_checked": 0,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/e3/summary.json",
+      "records_checked": 0,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/run_lock.json",
+      "records_checked": 0,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/run_summary.json",
+      "records_checked": 0,
+      "errors": []
+    },
+    {
+      "public": "results/public/primary/provider/model_discovery.json",
+      "records_checked": 0,
+      "errors": []
+    }
+  ]
+}

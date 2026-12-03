@@ -143,3 +143,44 @@ def test_corpus_cache_preserves_prompts_scores_and_reference_identity():
     assert before == after
     assert domain.corpus.load_cases('benchmark_v1') is domain.corpus.load_cases('benchmark_v1')
     assert type(case).__dataclass_params__.frozen
+
+
+def test_zero_repetition_offset_preserves_primary_plan_identity():
+    from lwim.eal import _hash
+    from lwim.eal_policies import PROTOCOL_VERSION
+    original = plan_eal()
+    explicit_zero = plan_eal(repetition_offset=0)
+    assert original == explicit_zero
+    assert 'repetition_offset' not in explicit_zero
+    assert _hash(PROTOCOL_VERSION, original) == _hash(PROTOCOL_VERSION, explicit_zero)
+    extension = plan_eal(repetitions=2, repetition_offset=1)
+    assert extension['repetition_offset'] == 1
+    assert extension['expected_decisions'] == 2016
+    with pytest.raises(ValueError, match='nonnegative'):
+        plan_eal(repetition_offset=-1)
+
+
+@pytest.mark.asyncio
+async def test_extension_repetitions_have_distinct_ids_and_resume_exactly(tmp_path):
+    case_id = _resources()[1][0].case_id
+    provider = FakeProvider()
+    primary_args = dict(models=['qwen'], policies=['event'], case_ids=[case_id], include_one_shot=False)
+    primary = await run_eal(provider, tmp_path/'primary', **primary_args)
+    first_calls = len(provider.requests)
+    extension_args = dict(**primary_args, repetitions=2, repetition_offset=1)
+    extension = await run_eal(provider, tmp_path/'extension', **extension_args)
+    assert primary['coverage_complete'] and extension['coverage_complete']
+    assert len(extension['expected_trial_ids']) == 48
+    assert set(primary['expected_trial_ids']).isdisjoint(extension['expected_trial_ids'])
+    requests = provider.requests[first_calls:]
+    assert {k['metadata']['repetition'] for _, k in requests} == {1, 2}
+    request_ids = [k['metadata']['call_id'] for _, k in requests]
+    assert len(set(request_ids)) == len(request_ids)
+    rows = [json.loads(x) for x in (tmp_path/'extension'/'eal_results.jsonl').read_text().splitlines()]
+    assert {r['repetition'] for r in rows} == {1, 2}
+    assert {r['trial_id'] for r in rows if r['repetition']==1}.isdisjoint(
+        {r['trial_id'] for r in rows if r['repetition']==2})
+    n = len(provider.requests)
+    resumed = await run_eal(provider, tmp_path/'extension', **extension_args)
+    assert resumed['run_id'] == extension['run_id']
+    assert resumed['coverage_complete'] and len(provider.requests) == n

@@ -1,0 +1,4 @@
+experiment,run_id,manifest,sha256,n_planned,n_recorded,n_unrun,n_provider_errors,execution_coverage,missing_trial_ids,unexpected_trial_ids
+e1,d1ede8175b4543e1,results/public/primary/e1/eal_manifest.json,19f1da29f73d638512dc6a70e83e0a83ebe272a15e1390cfe71c14cef1b55b79,1008,1008,0,12,1.0,[],[]
+e2,personal_e2_e627ca40,results/public/primary/e2/manifest.json,6be1502e958f66b634195bbcd84dc2f9270b687906b04d7786ff25710dcf276f,768,768,0,0,1.0,,
+e3,personal_e3_abec951b,results/public/primary/e3/manifest.json,cd1ce0f92e85b99aa0418de85a9c5eb44fa21e90a4f6a512fd6cb963dbf11126,384,384,0,0,1.0,,

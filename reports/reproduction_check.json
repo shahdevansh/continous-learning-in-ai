@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "verified_at_utc": "2026-12-03T16:45:10.042311+00:00",
+  "source_summary": "reports/summary.json",
+  "source_sha256": "79ca644b71e9f2218e2d7e5705432d0b45be4108e4a405063899c72cbb253865",
+  "replayed_from": "results/public/{primary,extension} compressed records and provider journals",
+  "compared_fields": [
+    "schema_version",
+    "bootstrap_resamples",
+    "analysis_runtime",
+    "counts",
+    "conditions",
+    "primary_conditions",
+    "by_repetition",
+    "by_checkpoint",
+    "by_family",
+    "by_arm",
+    "by_wording_condition",
+    "by_family_checkpoint",
+    "manifest_coverage",
+    "paired_comparisons",
+    "efficiency",
+    "selected_traces",
+    "trace_selection_policy",
+    "memory_attribution",
+    "audit",
+    "caveats",
+    "sources",
+    "request_sources"
+  ],
+  "mismatches": [],
+  "excluded_fields": {
+    "generated_at": "Replay execution time necessarily differs.",
+    "figures": "The independent replay used a separate output directory."
+  },
+  "counts": {
+    "records": 10916,
+    "decisions": 6480,
+    "updates": 4436,
+    "source_files": 16,
+    "repetition_ids": [
+      0,
+      1,
+      2
+    ],
+    "shared_cross_experiment_decision_rows": 288,
+    "decision_rows_excluding_cross_experiment_reuse": 6192,
+    "cache_hit_decision_rows_including_cross_experiment_reuse": 1638,
+    "unique_observed_executor_response_ids": 4746,
+    "provider_failed_decision_rows": 96
+  },
+  "scope": "API-free independent analysis replay; no model calls or new observations."
+}

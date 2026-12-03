@@ -3,16 +3,24 @@
     "status": "passed",
     "artifact": "reports/reference_verification.json"
   },
-  "initial_full_suite": {
-    "passed": 52,
-    "artifact_local": "reports/tests.log"
+  "final_full_suite": {
+    "passed": 86,
+    "failed": 0,
+    "duration_seconds": 96.97,
+    "pytest_summary_warnings": 1,
+    "additional_startup_warning": "pytest-asyncio default fixture loop scope is unset.",
+    "artifact": "reports/final_validation.txt"
   },
-  "later_targeted_tests": {
-    "eal": 6,
-    "personal": 18,
-    "analysis": 26,
-    "langmem": 5,
-    "provider": 10
+  "public_analysis_reproduction": {
+    "status": "passed",
+    "artifact": "reports/reproduction_check.json"
   },
-  "scope": "Tests cover implementation invariants; they do not establish empirical model reliability."
+  "presentation_audit": {
+    "status": "passed",
+    "slides": 13,
+    "chart_values": 42,
+    "table_cells": 97,
+    "artifact": "slides/validation.json"
+  },
+  "scope": "Tests establish implementation invariants and reproducibility of reported analyses, not empirical reliability beyond the studied scenarios."
 }

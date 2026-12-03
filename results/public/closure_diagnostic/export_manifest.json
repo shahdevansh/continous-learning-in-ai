@@ -1,0 +1,76 @@
+{
+  "schema_version": "lwim_public_export_v1",
+  "run": "closure_diagnostic",
+  "analysis_role": "exploratory_excluded_from_main",
+  "source_root": "results/closure_diagnostic",
+  "public_root": "results/public/closure_diagnostic",
+  "gzip": {
+    "mtime": 0,
+    "filename": "",
+    "compresslevel": 9
+  },
+  "content_policy": "JSON values preserved except credential/header redaction and local-home path normalization; keys/order, observation IDs, scores and memory hashes preserved.",
+  "excluded": [
+    "credentials",
+    "private_history_notes",
+    "unselected_diagnostic_runs",
+    "preflight_raw",
+    "budget_sqlite"
+  ],
+  "sanitization": {},
+  "synthetic_email_domains": {},
+  "missing_optional_files": [],
+  "total_jsonl_records": 264,
+  "total_source_bytes": 1629207,
+  "total_public_bytes": 106464,
+  "files": [
+    {
+      "source": "results/closure_diagnostic/decisions.jsonl",
+      "public": "results/public/closure_diagnostic/decisions.jsonl.gz",
+      "source_sha256": "a38d2001ab9be633bea6e253a74939144ac9b1df26e36568bdb8665d4c7b1a3f",
+      "public_file_sha256": "5498225fe2fd69edfe166b4676b76bc2e8ff82c3e1f1a5ec01847dc00e5a7ea4",
+      "public_content_sha256": "b0f8dd2bca26935fc9cf91d301e3d099ae268b1afd749e20615de49effe996a4",
+      "records": 192,
+      "source_bytes": 1346174,
+      "public_bytes": 80819,
+      "source_stability": "unchanged_size_and_mtime",
+      "sanitization": {}
+    },
+    {
+      "source": "results/closure_diagnostic/provider/calls.jsonl",
+      "public": "results/public/closure_diagnostic/provider/calls.jsonl.gz",
+      "source_sha256": "1a366a4bc440d125183eb2ee447c977b22b4602f29ed447615eaaea6c395beea",
+      "public_file_sha256": "ebac00027be3432492947763c0897dcf941f0a6f1c3997231440ba26a5d59559",
+      "public_content_sha256": "306d83f19ae4c338fe5ed69162b6f1ed2dd57e9e318aef47d6613d416dfd17ab",
+      "records": 72,
+      "source_bytes": 277860,
+      "public_bytes": 21256,
+      "source_stability": "unchanged_size_and_mtime",
+      "sanitization": {}
+    },
+    {
+      "source": "results/closure_diagnostic/manifest.json",
+      "public": "results/public/closure_diagnostic/manifest.json",
+      "source_sha256": "364bfb8deae5d5d60c3b52a916d8e6dd251fdfe0a1bb33f8540fba768670181e",
+      "public_file_sha256": "75d5577f27569787b15b5f7dbf5fb476a7946ce97a636fa94ef393d936901944",
+      "public_content_sha256": "75d5577f27569787b15b5f7dbf5fb476a7946ce97a636fa94ef393d936901944",
+      "records": 1,
+      "source_bytes": 1915,
+      "public_bytes": 1707,
+      "source_stability": "unchanged_size_and_mtime",
+      "sanitization": {}
+    },
+    {
+      "source": "results/closure_diagnostic/summary.json",
+      "public": "results/public/closure_diagnostic/summary.json",
+      "source_sha256": "00954cf4abe1c2eeffb6d56fea1650ec2d61bdea0fb064d866ebe96964cd6ef9",
+      "public_file_sha256": "b396d598a98efc351c53a20e1166811355d75931df07a370a5da6f7b69cc7b77",
+      "public_content_sha256": "b396d598a98efc351c53a20e1166811355d75931df07a370a5da6f7b69cc7b77",
+      "records": 1,
+      "source_bytes": 3258,
+      "public_bytes": 2682,
+      "source_stability": "unchanged_size_and_mtime",
+      "sanitization": {}
+    }
+  ]
+}

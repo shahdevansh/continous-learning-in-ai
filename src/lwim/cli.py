@@ -43,6 +43,7 @@ async def run(args):
         async def e1():
             cases = args.cases.split(",") if args.cases else (plan_eal()["case_ids"][:1] if args.smoke else None)
             result = await run_eal(provider, output / "e1", case_ids=cases, repetitions=args.repetitions,
+                                   repetition_offset=args.repetition_offset,
                                    models=args.models.split(","), policies=args.policies.split(","),
                                    include_one_shot=not (args.smoke or args.no_one_shot))
             emit({"completed": "e1", "decisions": result["recorded_decisions"], "errors": result["job_errors"],
@@ -52,12 +53,12 @@ async def run(args):
             results = {}
             if args.experiment in {"all", "e2"}:
                 results["e2"] = await run_personal(provider, output / "e2", mode="smoke" if args.smoke else "e2",
-                                                  repetitions=args.repetitions, concurrency=args.concurrency)
+                                                  repetitions=args.repetitions, repetition_offset=args.repetition_offset, concurrency=args.concurrency)
                 emit({"completed": "e2", "decisions": results["e2"]["decision_rows"], "errors": results["e2"]["provider_errors"]})
             if args.experiment in {"all", "e3"} and not args.smoke:
                 reuse = args.reuse or (output / "e2" if (output / "e2/manifest.json").exists() else None)
                 results["e3"] = await run_personal(provider, output / "e3", mode="e3", reuse_dir=reuse,
-                                                  repetitions=args.repetitions, concurrency=args.concurrency)
+                                                  repetitions=args.repetitions, repetition_offset=args.repetition_offset, concurrency=args.concurrency)
                 emit({"completed": "e3", "decisions": results["e3"]["decision_rows"], "errors": results["e3"]["provider_errors"]})
             return results
         try:
@@ -91,6 +92,7 @@ def main(argv=None):
     p.add_argument("--models", default="qwen,gptoss,inkling"); p.add_argument("--policies", default="rolling,typed,event")
     p.add_argument("--no-one-shot", action="store_true")
     p.add_argument("--repetitions", type=int, default=1); p.add_argument("--concurrency", type=int, default=24)
+    p.add_argument("--repetition-offset", type=int, default=0)
     p = sub.add_parser("analyze"); p.add_argument("--input", type=Path, default=ROOT / "results/primary")
     p.add_argument("--output", type=Path, default=ROOT / "reports"); p.add_argument("--bootstrap", type=int, default=2000)
     p = sub.add_parser("build-deck"); p.add_argument("--final", action="store_true")

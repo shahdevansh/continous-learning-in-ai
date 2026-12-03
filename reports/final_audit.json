@@ -1,0 +1,20 @@
+{
+  "records": {
+    "errors": [],
+    "warnings": [],
+    "passed": true
+  },
+  "ingestion": {
+    "parse_and_duplicate_issues": [],
+    "identical_duplicate_records_ignored": 0
+  },
+  "prompts": {
+    "requests_scanned": 8716,
+    "unique_transport_attempt_ids": 8716,
+    "violations": [],
+    "unreadable_lines": [],
+    "passed": true,
+    "scope": "Actual serialized messages and tools; known evaluator-only keys/canaries. This does not establish absence of all semantic leakage."
+  },
+  "passed": true
+}

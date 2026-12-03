@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from lwim.analysis import audit_records, audit_request_payloads, load_records
+from lwim.analysis import audit_records, audit_request_payloads, gather_inputs, load_records
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -13,7 +13,7 @@ def main() -> int:
     parser.add_argument("--forbidden-fragment", action="append", default=[])
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    paths = [p for item in args.results for p in (item.rglob("*.jsonl") if item.is_dir() else [item])]
+    paths = gather_inputs(args.results)
     rows, ingestion = load_records(paths)
     report = {"records": audit_records(rows), "ingestion": ingestion,
               "prompts": audit_request_payloads(args.request_log, args.forbidden_fragment)}

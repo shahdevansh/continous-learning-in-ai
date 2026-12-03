@@ -301,3 +301,32 @@ async def test_e3_qwen_reuse_has_no_duplicate_cash_cost(suite, tmp_path):
     assert all(r["cost_usd"] == r["accounted_usd"] == r["latency_ms"] == 0 for r in reused)
     assert all(r["logical_cost_usd"] > 0 and r["reused"] for r in reused)
     assert not any(meta["policy"] == "event" and meta["writer_model"] == "qwen" for _, _, meta in provider.calls)
+
+
+@pytest.mark.asyncio
+async def test_repetition_offset_keeps_primary_ids_distinct_and_reuses_both_extensions(suite, tmp_path):
+    case_id = next(e["case_id"] for e in suite if e["split"] == "eval")
+    provider = FixtureProvider(suite)
+    primary = await run_personal(provider, tmp_path / "primary", mode="e2", episodes=suite, episode_ids=[case_id])
+    assert "repetition_offset" not in primary
+    extension = await run_personal(provider, tmp_path / "extension", mode="e2", episodes=suite,
+                                   episode_ids=[case_id], repetitions=2, repetition_offset=1)
+    assert extension["repetition_offset"] == 1 and extension["decision_rows"] == 64
+    read = lambda directory: [json.loads(x) for x in (directory / "decisions.jsonl").read_text().splitlines()]
+    original, extra = read(tmp_path / "primary"), read(tmp_path / "extension")
+    assert {r["repetition"] for r in original} == {0}
+    assert {r["repetition"] for r in extra} == {1, 2}
+    assert {r["trial_id"] for r in original}.isdisjoint({r["trial_id"] for r in extra})
+    provider.calls.clear()
+    result = await run_personal(provider, tmp_path / "routing", mode="e3", episodes=suite, episode_ids=[case_id],
+                                repetitions=2, repetition_offset=1, reuse_dir=tmp_path / "extension")
+    routed = read(tmp_path / "routing")
+    reused = [r for r in routed if r.get("shared_observation")]
+    assert result["decision_rows"] == 64 and len(reused) == 16
+    assert {r["repetition"] for r in reused} == {1, 2}
+    assert all(r["cost_usd"] == 0 for r in reused)
+    assert not any(meta["policy"] == "event" and meta["writer_model"] == "qwen" for _, _, meta in provider.calls)
+    call_count = len(provider.calls)
+    await run_personal(provider, tmp_path / "routing", mode="e3", episodes=suite, episode_ids=[case_id],
+                       repetitions=2, repetition_offset=1, reuse_dir=tmp_path / "extension")
+    assert len(provider.calls) == call_count

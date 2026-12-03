@@ -14,4 +14,17 @@ results/**/*.sqlite*
 slides/.build/
 *.log
 *.swp
+~$*
+reports/smoke_audit/
+reports/primary_audit/
+reports/primary_interim/
+results/primary/
+results/extension/
+results/infrastructure_attempt1/
+results/smoke/
+results/smoke_event_v3/
+results/smoke_schemafix/
+results/natural_dev/
 reports/private_history_notes.md
+.chart-data-*/
+results/closure_diagnostic/

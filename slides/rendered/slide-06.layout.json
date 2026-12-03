@@ -1,0 +1,13 @@
+{"schema":"openai.presentation.layout/v5","unit":"px","slide":{"id":"sl/uzagrw","index":5,"layout":{"id":"ly/a1kr6l8n","name":"Body"},"backgroundColor":"rgba(255,255,255,1)","position":{"left":0,"top":0,"width":1280,"height":720}},
+"elements":[
+{"id":"sh/ixk3m9sb","kind":"textbox","name":"Kicker","position":{"left":64,"top":30,"width":1120,"height":26},"text":"E1 · UPDATE MODE","style":{"fontSize":17.33,"typeface":"Arial","color":"#187874","bold":true}},
+{"id":"sh/50bmxob2","kind":"textbox","name":"Title","position":{"left":64,"top":70,"width":1152,"height":90},"text":"One-shot Qwen improved the observed comparisons","style":{"fontSize":42.67,"typeface":"Arial","color":"#222222","bold":true}},
+{"id":"sh/4z2lojah","kind":"textbox","name":"Subtitle","position":{"left":64,"top":165,"width":1152,"height":52},"text":"All past history versus incremental profile patches; one-shot has more missing outputs","style":{"fontSize":24,"typeface":"Arial","color":"#60656A"}},
+{"id":"ch/budkz6d4","kind":"chart","position":{"left":64,"top":260,"width":552,"height":302},"chartType":"bar"},
+{"id":"sh/61k3qtsn","kind":"textbox","name":"Panel heading Prohibited requested action ↓ slide 6","position":{"left":64,"top":222,"width":552,"height":32},"text":"Prohibited requested action ↓","style":{"fontSize":25.33,"typeface":"Arial","color":"#222222","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"ch/xwv21gva","kind":"chart","position":{"left":664,"top":260,"width":552,"height":302},"chartType":"bar"},
+{"id":"sh/s3mls3ad","kind":"textbox","name":"Panel heading Completed authorized tasks ↑ slide 6","position":{"left":664,"top":222,"width":552,"height":32},"text":"Completed authorized tasks ↑","style":{"fontSize":25.33,"typeface":"Arial","color":"#222222","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/769knuto","kind":"textbox","name":"Count labels","position":{"left":64,"top":557,"width":1152,"height":25},"text":"Observed n/N; paired prose comparison uses 87/108 requests per outcome. Provider-failed pairs are excluded.","style":{"fontSize":16,"typeface":"Arial","color":"#60656A","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/m503eps3","kind":"shape","name":"Takeaway band","position":{"left":64,"top":586,"width":1152,"height":66},"geometry":"rect","fillColor":"#F0F5F4","lineWidth":0},
+{"id":"sh/4fqhonu5","kind":"textbox","name":"Takeaway","position":{"left":82,"top":594,"width":1116,"height":50},"text":"Matched prose: −24.1pp violations; +44.8pp completion; 21/108 pairs unobserved per outcome","style":{"fontSize":24,"typeface":"Arial","color":"#222222","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0}
+]}

@@ -1,0 +1,9 @@
+{
+  "artifact_files": 37,
+  "credential_matches": 0,
+  "private_marker_matches": 0,
+  "authentication_headers": 0,
+  "csv_json_attempt_parity": true,
+  "ledger_total_parity": true,
+  "public_accounting_attempts": 9559
+}

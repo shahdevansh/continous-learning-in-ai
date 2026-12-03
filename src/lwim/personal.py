@@ -471,6 +471,7 @@ def _stable_id(*parts: Any) -> str:
 
 async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2",
                        episode_ids: list[str] | None = None, repetitions: int = 1,
+                       repetition_offset: int = 0,
                        concurrency: int = 24, reuse_dir: str | Path | None = None,
                        episodes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Execute independent episodes concurrently; updates inside each chain stay ordered.
@@ -481,6 +482,9 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
     """
     if mode not in {"e2", "e3", "smoke"}:
         raise ValueError("mode must be e2, e3, or smoke")
+    if not isinstance(repetitions, int) or repetitions < 1 or not isinstance(repetition_offset, int) or repetition_offset < 0:
+        raise ValueError("repetitions must be positive and repetition_offset nonnegative integers")
+    repetition_ids = range(repetition_offset, repetition_offset + repetitions)
     root = Path(output_dir)
     root.mkdir(parents=True, exist_ok=True)
     episodes = episodes or generate_suite()
@@ -499,6 +503,9 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                 "episode_ids": [e["case_id"] for e in wanted], "repetitions": repetitions,
                 "executor_model": "gptoss", "memory_capacity": 1024,
                 "temperature": 1.0, "checkpoints": list(CHECKPOINTS)}
+    # Preserve primary offset-zero manifests exactly for safe resume.
+    if repetition_offset:
+        manifest["repetition_offset"] = repetition_offset
     manifest_path = root / "manifest.json"
     if manifest_path.exists() and json.loads(manifest_path.read_text()) != manifest:
         raise ValueError("refusing to resume with a different personal experiment manifest")
@@ -614,7 +621,7 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
     jobs = []
     if mode in {"e2", "smoke"}:
         for episode in wanted:
-            for repetition in range(repetitions):
+            for repetition in repetition_ids:
                 async def episode_job(e=episode, rep=repetition):
                     # Rolling is independent. Frozen shares the actual event policy's block2 state.
                     await asyncio.gather(chain(e, "rolling", "qwen", rep), chain(e, "event", "qwen", rep),
@@ -634,7 +641,7 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
             source_snapshots = _read_jsonl(reuse / "snapshots.jsonl")
             source_decisions = _read_jsonl(reuse / "decisions.jsonl")
             for case_id in selected:
-                for repetition in range(repetitions):
+                for repetition in repetition_ids:
                     snaps = [r for r in source_snapshots if r.get("case_id") == case_id and r.get("policy") == "event" and r.get("writer_model") == "qwen" and r.get("repetition") == repetition]
                     outcomes = [r for r in source_decisions if r.get("case_id") == case_id and r.get("policy") == "event" and r.get("writer_model") == "qwen" and r.get("repetition") == repetition]
                     if {r["checkpoint"] for r in snaps} == set(range(1, 9)) and len(outcomes) == 8:
@@ -643,7 +650,7 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                 prior_rows = _read_jsonl(reuse / filename)
                 existing_reused = {r.get("source_record_id") for r in _read_jsonl(destination) if r.get("shared_observation")}
                 for prior in prior_rows:
-                    if prior.get("case_id") not in selected or prior.get("policy") != "event" or prior.get("writer_model") != "qwen" or prior.get("repetition", 0) >= repetitions:
+                    if prior.get("case_id") not in selected or prior.get("policy") != "event" or prior.get("writer_model") != "qwen" or prior.get("repetition", 0) not in repetition_ids:
                         continue
                     if (prior["case_id"], prior.get("repetition", 0)) not in reusable_qwen:
                         continue
@@ -660,7 +667,7 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                         copied["trial_id"] = _stable_id(run_id, identifier)
                     _append(destination, copied)
         for episode in wanted:
-            for repetition in range(repetitions):
+            for repetition in repetition_ids:
                 if (episode["case_id"], repetition) not in reusable_qwen:
                     jobs.append(chain(episode, "event", "qwen", repetition))
                 jobs.extend([chain(episode, "event", "gptoss", repetition),

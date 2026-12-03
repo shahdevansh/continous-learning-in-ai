@@ -1,0 +1,11 @@
+{
+  "status": "pass",
+  "slides": 13,
+  "charts": 5,
+  "chart_source_values_verified": 42,
+  "speaker_notes_checked": 13,
+  "findings": [],
+  "native_tables_checked": 5,
+  "table_cells_verified": 97,
+  "claim_boundary": "Checks stored chart values against build inputs and notes presence; visual and source interpretation review are separate."
+}

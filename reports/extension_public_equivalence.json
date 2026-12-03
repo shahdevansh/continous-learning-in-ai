@@ -1,0 +1,135 @@
+{
+  "passed": true,
+  "file_count": 16,
+  "jsonl_records": 22514,
+  "checks": [
+    {
+      "source": "results/extension/e1/eal_results.jsonl",
+      "public": "results/public/extension/e1/eal_results.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 2016
+    },
+    {
+      "source": "results/extension/e1/eal_memories.jsonl",
+      "public": "results/public/extension/e1/eal_memories.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 1225
+    },
+    {
+      "source": "results/extension/e2/decisions.jsonl",
+      "public": "results/public/extension/e2/decisions.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 1536
+    },
+    {
+      "source": "results/extension/e2/updates.jsonl",
+      "public": "results/public/extension/e2/updates.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 829
+    },
+    {
+      "source": "results/extension/e2/snapshots.jsonl",
+      "public": "results/public/extension/e2/snapshots.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 1536
+    },
+    {
+      "source": "results/extension/e3/decisions.jsonl",
+      "public": "results/public/extension/e3/decisions.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 768
+    },
+    {
+      "source": "results/extension/e3/updates.jsonl",
+      "public": "results/public/extension/e3/updates.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 910
+    },
+    {
+      "source": "results/extension/e3/snapshots.jsonl",
+      "public": "results/public/extension/e3/snapshots.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 768
+    },
+    {
+      "source": "results/extension/provider/calls.jsonl",
+      "public": "results/public/extension/provider/calls.jsonl.gz",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": 12926
+    },
+    {
+      "source": "results/extension/e1/eal_manifest.json",
+      "public": "results/public/extension/e1/eal_manifest.json",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": null
+    },
+    {
+      "source": "results/extension/e2/manifest.json",
+      "public": "results/public/extension/e2/manifest.json",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": null
+    },
+    {
+      "source": "results/extension/e2/summary.json",
+      "public": "results/public/extension/e2/summary.json",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": null
+    },
+    {
+      "source": "results/extension/e3/manifest.json",
+      "public": "results/public/extension/e3/manifest.json",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": null
+    },
+    {
+      "source": "results/extension/e3/summary.json",
+      "public": "results/public/extension/e3/summary.json",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": null
+    },
+    {
+      "source": "results/extension/run_summary.json",
+      "public": "results/public/extension/run_summary.json",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": null
+    },
+    {
+      "source": "results/extension/provider/model_discovery.json",
+      "public": "results/public/extension/provider/model_discovery.json",
+      "source_hash_matches": true,
+      "public_hash_matches": true,
+      "json_values_identical": true,
+      "records": null
+    }
+  ]
+}
