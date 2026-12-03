@@ -1,51 +1,82 @@
 {
   "status": "pass",
+  "reviewed_at": "2026-12-03T17:28:35.495531+00:00",
+  "slides": 18,
+  "main_slides": 10,
+  "appendix_slides": 8,
   "files": {
     "pptx": {
       "path": "slides/output/Learning_What_I_Meant_Results.pptx",
-      "sha256": "fa0a7444f25d64b8614d2b40d4e9c619551d9758ebf577a2c76eb5b2121d610d",
-      "bytes": 99700
+      "sha256": "2d692ec56e07857c8016ef6c82268a597277626370464390665c5776418efc88",
+      "bytes": 124565
     },
     "pdf": {
       "path": "slides/output/Learning_What_I_Meant_Results.pdf",
-      "sha256": "374b089885e49d79159b0a28f51bc55f9be25a6e35bb0c2601fcf0787195c9fe",
-      "bytes": 101129
+      "sha256": "c1334c92c07edc9b791430a9e982cce87cede6a5ffbf19ffa123198590cb4f0c",
+      "bytes": 175367
     }
   },
   "source_summary_generated_at": "2026-12-03T16:22:41.136688+00:00",
-  "slides": 13,
-  "main_slides_including_cover": 10,
-  "appendices": 3,
-  "visual_review": {
-    "artifact_slide_renders": 13,
-    "actual_pdf_pages": 13,
-    "final_pdf_change_review": "Pages 1\u20136 and 8\u201313 are identical to fully inspected v2 renders; page 7 re-inspected after removing misplaced PDF markers.",
-    "native_powerpoint_opened_without_repair_warning": true,
-    "native_representative_result_slides_checked": [
-      6,
-      7
-    ],
-    "native_edit_data_in_excel_verified": true,
-    "native_workbook_source_note_verified": true
+  "native_editability": {
+    "charts": 5,
+    "tables": 7,
+    "original_chart_and_workbook_parts_byte_identical": 15
   },
-  "structural_review": {
-    "package_integrity": "pass",
-    "layout_findings": [],
-    "layout_warnings": [],
-    "first_party_import": true,
-    "font_policy_passed": true
+  "visual_review": {
+    "actual_pdf_pages": 18,
+    "unchanged_source_pdf_pages": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      12,
+      13
+    ],
+    "changed_original_pages": [
+      10,
+      11
+    ],
+    "new_pages_reviewed": [
+      14,
+      15,
+      16,
+      17,
+      18
+    ],
+    "new_pages_reviewed_in_native_powerpoint": [
+      14,
+      15,
+      17,
+      18
+    ],
+    "native_final_opened_without_repair_warning": true,
+    "final_native_revision": "insights7",
+    "idempotent_18_slide_rebuild_verified": true
+  },
+  "numerical_audit": {
+    "chart_values": 42,
+    "table_cells": 124,
+    "notes": 18,
+    "findings": []
   },
   "source_review": {
-    "chart_values_checked": 42,
-    "native_table_cells_checked": 97,
-    "notes_checked": 13,
-    "absolute_home_paths_in_notes": false,
-    "provider_failures_disclosed": 96,
-    "main_invalid_outputs_disclosed": 1,
-    "post_hoc_diagnostic_kept_separate": true
+    "reports": [
+      "reports/summary.json",
+      "reports/failure_diagnosis.json",
+      "reports/personal_failure_diagnosis.json",
+      "reports/gptoss_template_audit.json"
+    ],
+    "missingness": "96 unavailable outcomes from16 writer chains,78 harness-deadline rows and18 transport-timeout rows",
+    "template_causal_limit": "Public reference-template loss demonstrated offline; actual Nebius deployment unverified; no repaired model rerun"
   },
   "limitations": [
-    "Remote model outcomes are not guaranteed to reproduce exactly.",
-    "Native review covered representative charts and embedded data; Google Slides import was not tested."
+    "Three repetitions share12 EAL cases and6 synthetic mechanisms.",
+    "Confidence intervals are exploratory and some responses are cached across families.",
+    "New discussion slides are outside the9-minute main talk."
   ]
 }

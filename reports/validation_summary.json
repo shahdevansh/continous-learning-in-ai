@@ -17,10 +17,23 @@
   },
   "presentation_audit": {
     "status": "passed",
-    "slides": 13,
+    "slides": 18,
+    "main_slides": 10,
+    "appendices": 8,
     "chart_values": 42,
-    "table_cells": 97,
+    "table_cells": 124,
+    "notes": 18,
     "artifact": "slides/validation.json"
   },
-  "scope": "Tests establish implementation invariants and reproducibility of reported analyses, not empirical reliability beyond the studied scenarios."
+  "scope": "Tests establish implementation invariants and reproducibility of reported analyses, not empirical reliability beyond the studied scenarios.",
+  "followup_offline_diagnostics": {
+    "status": "passed",
+    "new_inference_calls": 0,
+    "reports": [
+      "reports/failure_diagnosis.json",
+      "reports/personal_failure_diagnosis.json",
+      "reports/gptoss_template_audit.json"
+    ],
+    "verification": "Independent reruns exactly reproduced all three diagnostic reports."
+  }
 }

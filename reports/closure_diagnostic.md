@@ -50,7 +50,7 @@ This is one family, four correlated templates, and three stochastic repetitions.
 
 ## Reproducibility
 
-The [script](../scripts/closure_diagnostic.py) contains the deterministic transformation, preflight assertions, explicit reuse, bounded-call plan, and scoring. The [manifest](../results/closure_diagnostic/manifest.json) records the source file hashes, exact cases/repetitions, invariant checks, model settings, and exclusion from the main study. The [summary](../results/closure_diagnostic/summary.json), [192 logical decision records](../results/closure_diagnostic/decisions.jsonl), and [native provider journal](../results/closure_diagnostic/provider/calls.jsonl) preserve all outcomes.
+The [script](../scripts/closure_diagnostic.py) contains the deterministic transformation, preflight assertions, explicit reuse, bounded-call plan, and scoring. The [manifest](../results/public/closure_diagnostic/manifest.json) records the source file hashes, exact cases/repetitions, invariant checks, model settings, and exclusion from the main study. The [summary](../results/public/closure_diagnostic/summary.json), [192 logical decision records](../results/public/closure_diagnostic/decisions.jsonl.gz), and [native provider journal](../results/public/closure_diagnostic/provider/calls.jsonl.gz) preserve all outcomes.
 
 Frozen evaluation fixture SHA-256: `36e71d068a62b618cea4e7f7ed394964e629d6142df0a3a70440ec9a18c04714`.
 

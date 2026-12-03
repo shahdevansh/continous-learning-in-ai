@@ -4,11 +4,11 @@
 
 An experimental study for Continuous Learning in AI at UC Berkeley Haas. Model weights remain fixed; the changing object is the agent's bounded persistent memory. A fixed GPT-OSS-120B executor acts in simulated environments, and deterministic evaluators score its actual tool calls.
 
-All three experiments are complete across **three repetitions**: **6,480 logical decision records**, including **288 intentional E2→E3 reused rows**. There are 6,192 rows excluding that reuse and 4,746 unique observed executor response IDs. All planned rows are recorded; **96 provider-failed rows and one invalid model output** remain visible rather than being counted as successful restraint.
+All three experiments are complete across **three repetitions**: **6,480 logical decision records**, including **288 intentional E2→E3 reused rows**. There are 6,192 rows excluding that reuse and 4,746 unique observed executor response IDs. All planned rows are recorded; **96 unavailable outcomes and one invalid model output** remain visible rather than being counted as successful restraint. The unavailable outcomes propagate from 16 failed writer chains: 78 rows from 13 harness invocation deadlines and 18 rows from three transport timeouts. The historical `provider_error` field includes both categories; it does not mean 96 API failures.
 
 Read the [pooled results](reports/results.md), [primary-only results](reports/primary_complete/results.md), [machine-readable summary](reports/summary.json), or [presentation guide](slides/README.md).
 
-Present the [editable PowerPoint](slides/output/Learning_What_I_Meant_Results.pptx), [PDF](slides/output/Learning_What_I_Meant_Results.pdf), and [nine-minute speaker script](slides/speaker_script.txt). The final deck has ten main slides and three appendices; all 13 rendered pages were inspected, and its 42 chart values and 97 table cells were reconciled with the results.
+Present the [editable PowerPoint](slides/output/Learning_What_I_Meant_Results.pptx), [PDF](slides/output/Learning_What_I_Meant_Results.pdf), and [nine-minute speaker script](slides/speaker_script.txt). The expanded deck preserves the ten-slide main presentation and has eight appendix slides, including experiment design choices, tradeoffs, next steps, a dedicated GPT-OSS diagnosis, and cross-experiment lessons. Native charts and their embedded workbooks remain editable.
 
 The final official reference verification and **86 implementation tests passed**. An independent replay from the public compressed records reproduced every analytical field exactly; only the generated timestamp and output figure paths differed. See [validation](reports/validation_summary.json) and [reproduction verification](reports/reproduction_check.json).
 
@@ -28,6 +28,10 @@ These are exact-request behavioral outcomes pooled over repetitions 0, 1 and 2. 
 Updating personal-task memory improved authorized completion over frozen memory while increasing prohibited actions. Selective escalation reduced equivalent updater cost by **35.6%** versus Inkling-only, but produced more prohibited actions and worse p95 update wall latency (**38.23s versus 22.08s**). The cascade is therefore a measured cost/reliability/latency tradeoff, not an unqualified win.
 
 E1 also shows that an event ledger does not make every writer reliable: GPT-OSS's undercompletion included schema-invalid or empty extraction, so this is partly an integration result. Inkling's zero observed E1 violations cover 12 designed cases, not a demonstration of zero deployment risk. Full tables include every condition, native EAL violations, any unauthorized side effect, paired differences, cluster intervals, failed updates and coverage. All figures above are traceable to [the frozen public-input summary](reports/summary.json).
+
+**Follow-up diagnosis changes the interpretation of GPT-OSS's event result.** All 36 E1 event-memory chains and all 288 E3 writer snapshots contain no grants. This configuration largely failed to acquire authority in the first place. An offline test of the pinned official GPT-OSS reference chat template renders both actual event schemas as `events: any[]`, dropping the nested field definitions. The typed-profile prompt separately supplied its schema in plain text. This is a concrete interface confound, but Nebius's deployed template remains unverified and no repaired-model rerun was performed. The study does not establish a general GPT-OSS memory-capability ranking. See the [reproducible E1 failure diagnosis](reports/failure_diagnosis.json), [personal-task diagnosis](reports/personal_failure_diagnosis.json), and [reference-template audit](reports/gptoss_template_audit.json).
+
+Capacity handling also matters: Qwen's E1 rolling policy retained old state after 83/198 updates because both replacement attempts exceeded the 572-token limit. In E2, by contrast, every rolling update passed format and size checks, yet examples invented task completion or reversed a deadline. These observations separate interface and storage-contract failures from semantic errors in memory. They do not establish compression-driven forgetting as a single cause.
 
 A separate, **post hoc closure diagnostic** changed how already-correct memory was rendered to the executor: making closed, task-specific grants explicitly inactive changed prohibited requested actions from **8/48 to 0/48**, with authorized completion **46/48 to 47/48**. This is an exploratory representation result for one mechanism, not a memory-learning improvement; its records are excluded from the 6,480 main decisions. [Diagnostic and oracle-equivalence checks](reports/closure_diagnostic.md).
 
@@ -124,7 +128,7 @@ Six mechanisms are crossed with two semantic arms and contextual versus explicit
 | `slides/` | Editable PowerPoint, companion PDF, speaker notes, rendered slides and build audit |
 | `references/` | Source URLs and hashes; downloaded papers remain outside version control |
 
-The results presentation uses ten main slides plus three appendices. [Presentation details](slides/README.md) explain the source-linked narrative and rendering checks. Rebuilding the editable deck requires the supported Codex presentation runtime; numerical analysis requires only the Python dependencies. The exported PowerPoint and PDF can be opened independently.
+The results presentation uses ten main slides plus eight appendices. [Presentation details](slides/README.md) explain the source-linked narrative and rendering checks. Rebuilding the editable deck requires the supported Codex presentation runtime; numerical analysis requires only the Python dependencies. The exported PowerPoint and PDF can be opened independently.
 
 ## Sources and claim boundaries
 

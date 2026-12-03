@@ -41,7 +41,7 @@ Published observations live under `results/public/primary/` and `results/public/
 | `results/public/primary/e1`, `e2`, `e3` | 0 | Original complete main matrix |
 | `results/public/extension/e1`, `e2`, `e3` | 1, 2 | Two additional repetitions of the unchanged matrix |
 
-The frozen pooled summary contains 6,480 logical decision rows: 288 E2→E3 reused rows, 6,192 excluding that reuse, and 4,746 unique observed executor response IDs. Its 96 provider-failed rows and one invalid output remain represented; all planned rows are recorded. The payload audit inspected 8,716 transport requests and found no known forbidden-key/canary leakage. This does not establish absence of every possible semantic leak.
+The frozen pooled summary contains 6,480 logical decision rows: 288 E2→E3 reused rows, 6,192 excluding that reuse, and 4,746 unique observed executor response IDs. Its 96 unavailable outcomes and one invalid output remain represented; all planned rows are recorded. The historical `provider_error` flag includes 78 rows propagated from 13 harness invocation deadlines and 18 from three transport failures. It does not mean 96 API failures. The payload audit inspected 8,716 transport requests and found no known forbidden-key/canary leakage. This does not establish absence of every possible semantic leak.
 
 E3's Qwen event-ledger observations reuse matched E2 outputs and are marked as shared; they are not new independent calls. The additional repetitions were fixed before inspecting headline primary rates. They estimate generation variability, not a larger number of cases or users.
 
@@ -95,6 +95,36 @@ PYTHONPATH=src "${LWIM_PYTHON:-.venv/bin/python}" scripts/audit_results.py \
 The audit checks observation identities, labels, validity/behavior consistency and actual model-visible payloads. The provider journals support prompt-leakage and token/cost accounting checks. Unknown usage retains its reserved upper bound; cached or shared observations retain logical inference cost while adding zero new cash cost. Project spending and equivalent uncached system cost answer different questions.
 
 ## Validate the implementation
+
+The follow-up source-trace diagnostics also require no model calls:
+
+```bash
+python3 scripts/diagnose_failures.py --output reports/failure_diagnosis.json
+python3 scripts/diagnose_personal_failures.py
+```
+
+Both scripts recompute their reports from frozen public exports. They preserve
+the original observations and outcome metrics. The personal script writes
+`reports/personal_failure_diagnosis.json` and checks its results against the
+published counts.
+
+To reproduce the separate GPT-OSS reference-template diagnostic, download the
+pinned public template, then render the saved tool schemas locally:
+
+```bash
+mkdir -p references/downloads
+curl -fL \
+  https://huggingface.co/openai/gpt-oss-120b/resolve/b5c939de8f754692c1647ca79fbf85e8c1e70f8a/chat_template.jinja \
+  -o references/downloads/gpt-oss-chat-template.jinja
+uv run --no-project --with jinja2==3.1.6 python scripts/audit_gptoss_template.py \
+  --template references/downloads/gpt-oss-chat-template.jinja \
+  --output reports/gptoss_template_audit.json
+```
+
+The script checks the template SHA-256. The isolated Jinja2 dependency does not
+change the experiment lock. This establishes the published reference template's
+behavior, not Nebius's unobserved deployed template. No model weights or inference
+endpoint are involved.
 
 ```bash
 bash scripts/lwim validate
@@ -163,7 +193,7 @@ Open the exported files without any authoring tools:
 - `slides/output/Learning_What_I_Meant_Results.pptx`
 - `slides/output/Learning_What_I_Meant_Results.pdf`
 
-The presentation has ten main slides plus three appendices, editable native charts/diagram, speaker notes and source references. Its input is `reports/summary.json` plus the reviewed `slides/story.json`.
+The expanded presentation has ten main slides plus eight appendices, editable native charts/diagram, speaker notes and source references. The original 13-slide base uses `reports/summary.json` plus the reviewed `slides/story.json`. Five added slides use the follow-up diagnostic reports for design choices, tradeoffs, next steps, and failure attribution.
 
 Rebuilding requires the supported Codex presentation bundle: Node 24, `@oai/artifact-tool` 2.8.196, presentation-skill helpers/finalizer 26.1201.11735, the bundled Python runtime, and Arial regular/bold/italic/bold-italic fonts. These authoring dependencies are separate from the public Python analysis environment. The exports and numerical analysis do not require a Codex subscription or its local authoring runtime to open/recompute.
 
@@ -172,6 +202,10 @@ With that supported bundle configured:
 ```bash
 node scripts/build_deck.mjs --final
 ```
+
+That command rebuilds the original 13-slide base. Follow the expanded-deck
+commands in [slides/README.md](../slides/README.md) to append or replace the five
+diagnostic slides while retaining the original editable chart workbooks.
 
 The builder accepts environment overrides `LWIM_RUNTIME_ROOT`, `RUNTIME_NODE_MODULES`, `LWIM_PRESENTATION_SKILL_DIR`, `LWIM_ARTIFACT_TOOL_MODULE`, `RUNTIME_PYTHON` and `LWIM_FONT_DIR`. See [slides/README.md](../slides/README.md) for configuration details. A final build refuses missing results, unreviewed narrative or a narrative review timestamp that does not match the analysis. Updating a summary requires reviewing the interpretation; setting a flag alone is not validation.
 
