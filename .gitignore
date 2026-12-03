@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+vendor/
+references/downloads/
+results/**/calls.jsonl
+results/**/requests.jsonl
+results/**/*.sqlite*
+slides/.build/
+*.log
+reports/private_history_notes.md

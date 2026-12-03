@@ -1,0 +1,33 @@
+{
+  "schema_version": "lwim.run.v1",
+  "time_budget_minutes": 180,
+  "api_budget_usd": 300,
+  "soft_budget_usd": 200,
+  "initial_concurrency": 24,
+  "maximum_concurrency": 64,
+  "models": [
+    "qwen",
+    "gptoss",
+    "inkling"
+  ],
+  "executor": "gptoss",
+  "temperature": 1.0,
+  "max_tokens": 8192,
+  "primary_repetitions": 1,
+  "extension_repetitions": 3,
+  "eal_commit": "51648690bc52d7a9c7ac080a2c67a784fe9d56cb",
+  "eal_domain": "procurement",
+  "synthetic_eval_episodes": 24,
+  "synthetic_dev_episodes": 6,
+  "synthetic_memory_tokens": 1024,
+  "synthetic_checkpoints": [
+    2,
+    4,
+    6,
+    8
+  ],
+  "seed": 20261203,
+  "new_batch_cutoff_minutes": 100,
+  "mvp_deadline_minutes": 60,
+  "github_repository": "shahdevansh/continous-learning-in-ai"
+}
