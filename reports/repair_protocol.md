@@ -16,7 +16,7 @@ Present paired case or family differences with cluster bootstrap intervals, and 
 
 Use the pinned dependencies from `scripts/bootstrap.sh` in a locally resident working directory. Put the Nebius credential in the ignored local environment file, or export NEBIUS_API_KEY. The repair has its own cost ledger with a $100 ceiling within the original $300 project budget. The published historical ledger accounts for $7.4328962 including uncertain usage. Check the returned model identifier, actual token prices, context length and request limits at launch. Save all new observations in a dedicated output directory. Resume uses the same manifest, code hashes and trial identities. Distinct trials request fresh stochastic observations.
 
-1. Run `scripts/lwim validate` and the production development preflight documented in the README.
+1. Run `scripts/lwim validate` and the production development preflight documented in the README. Archive its attempts, grant states and candidate replay alongside the model responses.
 2. Run `.venv/bin/python scripts/run_repair.py` from the repository root after preflight selects the adapters.
 3. Export the sanitized evidence and regenerate the repair-specific tables with the commands in the README.
 4. Trace slide numbers to the exported CSV and JSON rows. Preserve the original results at the historical Git revision.

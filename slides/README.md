@@ -1,5 +1,22 @@
 # Results deck pipeline
 
+## December 13 GPT-OSS repair study
+
+The [updated PowerPoint](output/Learning_What_I_Meant_Results_Repair.pptx) and [PDF](output/Learning_What_I_Meant_Results_Repair.pdf) use ten main slides and ten appendices. Slides 5 and 8 retain the original plots and table and include the contemporary GPT-OSS contrast. Slide 9 traces the same praise episode through two writers. Slide 19 documents the production grant checks. Slide 20 compares the historical, fresh original and repaired event conditions. See the [repair analysis](../reports/repair/summary.json) and [development gate](../results/public/repair/preflight/gate.json) for denominators and source evidence.
+
+The versioned 18-slide source remains the December 3 record. The updated deck preserves its editable chart objects and embedded workbooks. To rebuild the follow-up from the verified summaries using the bundled presentation runtime, run from the repository root:
+
+```sh
+runtime="${LWIM_RUNTIME_ROOT:-$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies}"
+"$runtime/node/bin/node" --check scripts/build_repair_deck.mjs
+"$runtime/node/bin/node" scripts/build_repair_deck.mjs
+"$runtime/python/bin/python3" scripts/verify_repair_deck.py --receipt slides/repair_validation.json
+```
+
+The builder records summary, gate and source hashes in [the repair build manifest](repair_build_manifest.json). Every rebuilt package passes through the presentation finalizer. The verifier reopens the PPTX, compares native table cells with the manifest, checks the original chart/workbook bytes and renders all 20 PDF pages. The original study's build process follows.
+
+## December 3 results
+
 The presentation contains ten main slides (including the cover) and eight appendices, eighteen slides total. The main talk remains approximately nine minutes. The five added discussion slides cover E1, E2, E3, the GPT-OSS integration diagnosis, and cross-experiment lessons. They are optional material after the main talk.
 
 - `scripts/build_deck.mjs` reads **actual** `reports/summary.json` and the reviewer-authored `slides/story.json`.

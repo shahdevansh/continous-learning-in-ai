@@ -1,0 +1,2 @@
+# These generated CSVs use the csv module's standard CRLF record terminators.
+reports/repair/*.csv whitespace=trailing-space,space-before-tab,cr-at-eol

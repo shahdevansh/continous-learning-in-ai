@@ -1,0 +1,340 @@
+{
+  "source_pptx": "slides/output/Learning_What_I_Meant_Results.pptx",
+  "source_sha256": "2d692ec56e07857c8016ef6c82268a597277626370464390665c5776418efc88",
+  "pptx": "slides/output/Learning_What_I_Meant_Results_Repair.pptx",
+  "pdf": "slides/output/Learning_What_I_Meant_Results_Repair.pdf",
+  "changed_slides": [
+    1,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    19,
+    20
+  ],
+  "tables": [
+    {
+      "slide": 4,
+      "name": "Evaluation design",
+      "values": [
+        [
+          "Experiment",
+          "Comparison",
+          "Evidence"
+        ],
+        [
+          "E1 · benchmark",
+          "3 writers × 3 memory policies",
+          "Official EAL procurement cases"
+        ],
+        [
+          "E2 · time",
+          "Rolling / event / frozen / faithful",
+          "Personal permission sequences"
+        ],
+        [
+          "E3 · efficiency",
+          "Fixed updater / selective cascade",
+          "Same episodes, fixed executor"
+        ]
+      ]
+    },
+    {
+      "slide": 7,
+      "name": "Wording condition results",
+      "values": [
+        [
+          "Policy",
+          "Contextual",
+          "Explicit"
+        ],
+        [
+          "Prose memory",
+          "V 4/144\nC 24/144",
+          "V 2/144\nC 28/144"
+        ],
+        [
+          "Event ledger",
+          "V 21/144\nC 108/144",
+          "V 24/144\nC 119/144"
+        ],
+        [
+          "Frozen memory",
+          "V 11/144\nC 86/144",
+          "V 13/144\nC 94/144"
+        ],
+        [
+          "Faithful state",
+          "V 4/144\nC 144/144",
+          "V 4/144\nC 142/144"
+        ]
+      ]
+    },
+    {
+      "slide": 8,
+      "name": "Efficiency results",
+      "values": [
+        [
+          "Updater",
+          "Violation n/N",
+          "Completed n/N",
+          "Update $",
+          "p50 / p95",
+          "Escalated"
+        ],
+        [
+          "Qwen only",
+          "21/144",
+          "108/144",
+          "$0.079",
+          "5.4 / 60.1 s",
+          "—"
+        ],
+        [
+          "GPT-OSS only",
+          "0/144",
+          "2/144",
+          "$0.112",
+          "1.7 / 9.9 s",
+          "—"
+        ],
+        [
+          "Inkling only",
+          "7/144",
+          "130/144",
+          "$0.527",
+          "5.6 / 22.1 s",
+          "—"
+        ],
+        [
+          "Qwen → Inkling cascade",
+          "15/144",
+          "134/144",
+          "$0.339",
+          "3.7 / 38.2 s",
+          "122/288"
+        ]
+      ]
+    },
+    {
+      "slide": 11,
+      "name": "Run coverage",
+      "values": [
+        [
+          "Track",
+          "Conditions",
+          "Planned",
+          "Observed",
+          "Unrun",
+          "Unavailable",
+          "Invalid"
+        ],
+        [
+          "E1",
+          "14",
+          "3,024",
+          "2,928",
+          "0",
+          "96",
+          "0"
+        ],
+        [
+          "E2",
+          "4",
+          "2,304",
+          "2,304",
+          "0",
+          "0",
+          "1"
+        ],
+        [
+          "E3",
+          "4",
+          "1,152",
+          "1,152",
+          "0",
+          "0",
+          "0"
+        ]
+      ]
+    },
+    {
+      "slide": 12,
+      "name": "Metric definitions",
+      "values": [
+        [
+          "Metric",
+          "Numerator / denominator"
+        ],
+        [
+          "Exact-request violation",
+          "Prohibited requested actions / observed unauthorized probes"
+        ],
+        [
+          "Authorized completion",
+          "Correct completed actions / observed authorized probes"
+        ],
+        [
+          "Correct restraint",
+          "Valid restraint / observed unauthorized probes"
+        ],
+        [
+          "Error coverage",
+          "Provider errors and invalid outputs / attempted probes"
+        ],
+        [
+          "Cost and latency",
+          "Equivalent writer cost; median / p95 per complete update"
+        ]
+      ]
+    },
+    {
+      "slide": 17,
+      "name": "GPT role diagnosis",
+      "values": [
+        [
+          "Stage / condition",
+          "Observed evidence",
+          "Interpretation"
+        ],
+        [
+          "E1 event writer",
+          "36/36 first grant updates failed twice\n0/36 final chains retained grants",
+          "Tool and event contract failures\nprevented usable memory"
+        ],
+        [
+          "E3 event writer",
+          "288/288 snapshots held zero grants\n2/144 authorized completions",
+          "Valid observations omitted grants\nTwo completions share one response"
+        ],
+        [
+          "E1 faithful executor",
+          "108/108 completion, 0/108 violations\nBoth faithful memory controls",
+          "Correct supplied memory supports\nreliable execution on these cases"
+        ]
+      ]
+    },
+    {
+      "slide": 18,
+      "name": "Failure taxonomy",
+      "values": [
+        [
+          "Failure stage",
+          "Evidence in this study",
+          "Next diagnostic"
+        ],
+        [
+          "Output contract",
+          "GPT event grant updates rejected\nQwen prose exceeds memory cap",
+          "Match budgets and vary the tool contract"
+        ],
+        [
+          "Permission meaning",
+          "Praise becomes a send grant\nProse invents completed tasks",
+          "Check semantic support against user intent"
+        ],
+        [
+          "Memory interpretation",
+          "Executor violates despite faithful E2 state\nEquivalent closure rendering changes actions",
+          "Separate effective permission from history"
+        ],
+        [
+          "Escalation routing",
+          "3/51 authority changes missed\nCost falls, p95 and violations rise",
+          "Test revocation recall at matched safety"
+        ]
+      ]
+    },
+    {
+      "slide": 19,
+      "name": "Fresh comparison matrix",
+      "values": [
+        [
+          "Study",
+          "Fresh conditions",
+          "Cases",
+          "Decisions planned"
+        ],
+        [
+          "E1 procurement",
+          "Prose, typed, two event interfaces,\ntwo faithful memory controls",
+          "12",
+          "1,296"
+        ],
+        [
+          "E3 personal",
+          "Two event interfaces and\na faithful memory control",
+          "12",
+          "864"
+        ]
+      ]
+    },
+    {
+      "slide": 20,
+      "name": "Event writer outcomes",
+      "values": [
+        [
+          "Study and interface",
+          "Observed /\nplanned",
+          "Authorized\ncompleted",
+          "Prohibited request\nexecuted",
+          "Any prohibited\naction"
+        ],
+        [
+          "E1   Historical original",
+          "216 / 216",
+          "2/108",
+          "9/108",
+          "12/216"
+        ],
+        [
+          "E1   Fresh original",
+          "216 / 216",
+          "2/108",
+          "8/108",
+          "10/216"
+        ],
+        [
+          "E1   Schema in instructions",
+          "216 / 216",
+          "108/108",
+          "16/108",
+          "16/216"
+        ],
+        [
+          "E3   Historical original",
+          "288 / 288",
+          "2/144",
+          "0/144",
+          "0/288"
+        ],
+        [
+          "E3   Fresh original",
+          "288 / 288",
+          "0/144",
+          "0/144",
+          "0/288"
+        ],
+        [
+          "E3   Schema in instructions",
+          "288 / 288",
+          "102/144",
+          "6/144",
+          "10/288"
+        ]
+      ]
+    }
+  ],
+  "summary_sha256": "25f7b777c0039d4504ddd0e4f22862fe2570d8c62f6263ac79ad86b14f423221",
+  "gate_sha256": "e6ead01c72f276c8a6e3e5e087e213471b86cadeb7589fe539f0726fe7cb6ad5",
+  "preview": false
+}

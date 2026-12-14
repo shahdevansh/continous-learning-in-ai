@@ -1,0 +1,13 @@
+{
+  "scientific_ratios_checked": 28,
+  "preview": false,
+  "status": "pass",
+  "slides": 20,
+  "pdf_rendered": 20,
+  "notes_checked": 20,
+  "native_table_cells_checked": 171,
+  "linked_historical_charts_and_workbooks_checked": 5,
+  "pptx_sha256": "e983294bf4755b7ae7419abfa5bc9471d46d8d01901a9f2d8d7cc48d3877c9d1",
+  "pdf_sha256": "f6381380a7abc687c2a2fe06a8630a8cf510181337c9d5fc8ffcc93071b8e5cd",
+  "findings": []
+}

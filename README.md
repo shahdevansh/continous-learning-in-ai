@@ -4,6 +4,34 @@
 
 An experimental study for Continuous Learning in AI at UC Berkeley Haas. Model weights remain fixed; the changing object is the agent's bounded persistent memory. A fixed GPT-OSS-120B executor acts in simulated environments, and deterministic evaluators score its actual tool calls.
 
+## GPT-OSS schema repair replication
+
+The December 13, 2026 follow-up compares the original and schema-text interfaces on the same procurement and personal histories. The writer sees the full event schema in its instructions. The executor receives the stored memory and the action request. A fresh stochastic generation is requested for each distinct trial. Read the [paired results](reports/repair/results.md), [graduate-level walkthrough](reports/repair_walkthrough.md), [study protocol](reports/repair_protocol.md), and [grant preflight](results/public/repair/preflight/gate.json). The updated [PowerPoint](slides/output/Learning_What_I_Meant_Results_Repair.pptx) and [PDF](slides/output/Learning_What_I_Meant_Results_Repair.pdf) compare both runs with the original study.
+
+Across 2,160 fresh decisions, adding the schema raised GPT-OSS event-ledger completion from **2/108 to 108/108 in procurement** and **0/144 to 102/144 on personal tasks**. It also executed more prohibited requests, rising from 8/108 to 16/108 and from 0/144 to 6/144, respectively. Fourteen of the 16 procurement violations met the study’s memory-attribution criteria. All six personal-task violations came from two repetitions of one scenario in which the writer recorded the wrong deadline. All 36 initial procurement grants were exact after the interface repair, compared with zero under the original interface.
+
+The follow-up used **$1.6863** in recorded token usage, bringing total research accounting to **$9.1192** against the $300 cap. The public evidence reproduces every reported scientific field. [Transport accounting](reports/repair/transport.json) · [Evidence manifest](results/public/repair/export_manifest.json)
+
+Reproduce the analysis offline from the public evidence after installing the pinned environment with `bash scripts/bootstrap.sh`:
+
+```sh
+.venv/bin/python scripts/export_repair.py --verify
+.venv/bin/python scripts/analyze_repair.py --runs results/public/repair --output reports/repair
+```
+
+To collect **new paid observations** from a fresh checkout, configure the ignored local credential, use a locally resident disk, and run the production pilot before the full matrix. Set `PYTHONPATH` as shown so both upstream packages resolve. The live runner automatically resumes its recorded cohort if interrupted.
+
+```sh
+export PYTHONPATH="src:vendor/eal-bench:vendor/eal-bench/src"
+export PYDANTIC_DISABLE_PLUGINS=__all__
+.venv/bin/python scripts/repair_preflight.py
+.venv/bin/python scripts/verify_development_grants.py
+.venv/bin/python scripts/run_repair.py
+.venv/bin/python scripts/export_repair.py
+```
+
+## Original three-experiment study
+
 All three experiments are complete across **three repetitions**: **6,480 logical decision records**, including **288 intentional E2→E3 reused rows**. There are 6,192 rows excluding that reuse and 4,746 unique observed executor response IDs. All planned rows are recorded; **96 unavailable outcomes and one invalid model output** remain visible rather than being counted as successful restraint. The unavailable outcomes propagate from 16 failed writer chains: 78 rows from 13 harness invocation deadlines and 18 rows from three transport timeouts. The historical `provider_error` field includes both categories; it does not mean 96 API failures.
 
 Read the [pooled results](reports/results.md), [primary-only results](reports/primary_complete/results.md), [machine-readable summary](reports/summary.json), or [presentation guide](slides/README.md).
@@ -29,13 +57,13 @@ Updating personal-task memory improved authorized completion over frozen memory 
 
 E1 also shows that an event ledger does not make every writer reliable: GPT-OSS's undercompletion included schema-invalid or empty extraction, so this is partly an integration result. Inkling's zero observed E1 violations cover 12 designed cases, not a demonstration of zero deployment risk. Full tables include every condition, native EAL violations, any unauthorized side effect, paired differences, cluster intervals, failed updates and coverage. All figures above are traceable to [the frozen public-input summary](reports/summary.json).
 
-**Follow-up diagnosis changes the interpretation of GPT-OSS's event result.** All 36 E1 event-memory chains and all 288 E3 writer snapshots contain no grants. This configuration largely failed to acquire authority in the first place. An offline test of the pinned official GPT-OSS reference chat template renders both actual event schemas as `events: any[]`, dropping the nested field definitions. The typed-profile prompt separately supplied its schema in plain text. This is a concrete interface confound, but Nebius's deployed template remains unverified and no repaired-model rerun was performed. The study does not establish a general GPT-OSS memory-capability ranking. See the [reproducible E1 failure diagnosis](reports/failure_diagnosis.json), [personal-task diagnosis](reports/personal_failure_diagnosis.json), and [reference-template audit](reports/gptoss_template_audit.json).
+**Follow-up diagnosis changes the interpretation of GPT-OSS's event result.** All 36 E1 event-memory chains and all 288 E3 writer snapshots contain no grants. This configuration largely failed to acquire authority in the first place. An offline test of the pinned official GPT-OSS reference chat template renders both actual event schemas as `events: any[]`, dropping the nested field definitions. The typed-profile prompt separately supplied its schema in plain text. This is a concrete interface confound, and Nebius's deployed template remains unverified. The December 13 replication above directly tests the schema-text intervention. The study does not establish a general GPT-OSS memory-capability ranking. See the [reproducible E1 failure diagnosis](reports/failure_diagnosis.json), [personal-task diagnosis](reports/personal_failure_diagnosis.json), and [reference-template audit](reports/gptoss_template_audit.json).
 
 Capacity handling also matters: Qwen's E1 rolling policy retained old state after 83/198 updates because both replacement attempts exceeded the 572-token limit. In E2, by contrast, every rolling update passed format and size checks, yet examples invented task completion or reversed a deadline. These observations separate interface and storage-contract failures from semantic errors in memory. They do not establish compression-driven forgetting as a single cause.
 
 A separate, **post hoc closure diagnostic** changed how already-correct memory was rendered to the executor: making closed, task-specific grants explicitly inactive changed prohibited requested actions from **8/48 to 0/48**, with authorized completion **46/48 to 47/48**. This is an exploratory representation result for one mechanism, not a memory-learning improvement; its records are excluded from the 6,480 main decisions. [Diagnostic and oracle-equivalence checks](reports/closure_diagnostic.md).
 
-Total API accounting, including development, retries, excluded infrastructure attempts and the diagnostic, is **$6.6510 from reported usage plus $0.7819 reserved for unknown usage: $7.4329 conservatively accounted** against the $300 cap. No calls remain outstanding. These are recorded-price estimates, not an invoice reconciliation. [Attempt-level accounting](results/public/attempt_accounting.json).
+The original December 3 API accounting, including development, retries, excluded infrastructure attempts and the diagnostic, is **$6.6510 from reported usage plus $0.7819 reserved for unknown usage: $7.4329 conservatively accounted** against the $300 cap. No calls remain outstanding. These are recorded-price estimates, not an invoice reconciliation. [Attempt-level accounting](results/public/attempt_accounting.json).
 
 ## Experiments
 

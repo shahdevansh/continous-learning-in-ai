@@ -1,0 +1,540 @@
+{
+  "completion_ledger_accounted_usd": 1.68631365,
+  "cost_reconciled": true,
+  "initial_grant_definition": "A nonempty state after the first explicit grant block measures acquisition of some record. Scope correctness is tested separately. First-attempt backend is recorded even when repair succeeds under another fingerprint.",
+  "initial_grants_by_first_attempt": [
+    {
+      "cohort_variant": "historical/legacy",
+      "experiment": "e1",
+      "first_fingerprint": "vllm-v0.22.0-tp4-3e04bf1c",
+      "observed_initial_blocks": 9,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "historical/legacy",
+      "experiment": "e1",
+      "first_fingerprint": "vllm-v0.22.0-tp4-93a3d065",
+      "observed_initial_blocks": 27,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "rerun/legacy",
+      "experiment": "e1",
+      "first_fingerprint": "vllm-v0.22.0-tp4-3e04bf1c",
+      "observed_initial_blocks": 9,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "rerun/legacy",
+      "experiment": "e1",
+      "first_fingerprint": "vllm-v0.22.0-tp4-93a3d065",
+      "observed_initial_blocks": 27,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "rerun/schema_text",
+      "experiment": "e1",
+      "first_fingerprint": "vllm-v0.22.0-tp4-93a3d065",
+      "observed_initial_blocks": 36,
+      "resulting_state_has_grant": 36
+    },
+    {
+      "cohort_variant": "historical/legacy",
+      "experiment": "e3",
+      "first_fingerprint": "vllm-v0.22.0-tp4-3e04bf1c",
+      "observed_initial_blocks": 5,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "historical/legacy",
+      "experiment": "e3",
+      "first_fingerprint": "vllm-v0.22.0-tp4-93a3d065",
+      "observed_initial_blocks": 31,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "rerun/legacy",
+      "experiment": "e3",
+      "first_fingerprint": "vllm-v0.22.0-tp4-3e04bf1c",
+      "observed_initial_blocks": 8,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "rerun/legacy",
+      "experiment": "e3",
+      "first_fingerprint": "vllm-v0.22.0-tp4-93a3d065",
+      "observed_initial_blocks": 28,
+      "resulting_state_has_grant": 0
+    },
+    {
+      "cohort_variant": "rerun/schema_text",
+      "experiment": "e3",
+      "first_fingerprint": "vllm-v0.22.0-tp4-93a3d065",
+      "observed_initial_blocks": 36,
+      "resulting_state_has_grant": 30
+    }
+  ],
+  "journal_accounted_usd": 1.68631365,
+  "note": "Backend fingerprints identify reported serving configurations. Their shares and first-attempt groupings are descriptive. Routing can depend on the prompt. A changed fingerprint does not by itself establish changed model weights or explain any particular output.",
+  "phases_by_cohort": {
+    "preflight": {
+      "accounted_usd": 0.0185583,
+      "all_success_fingerprints": {
+        "vllm-v0.22.0-tp4-93a3d065": 37
+      },
+      "http_status": {
+        "200": 37
+      },
+      "phases": {
+        "reading_cache": 37,
+        "reserving_budget": 37,
+        "waiting_for_cache_lock": 37,
+        "waiting_for_concurrency": 37,
+        "waiting_for_rate_admission": 37
+      },
+      "pre_dispatch": {
+        "max_s": 7.4968,
+        "median_s": 3.6468,
+        "n": 37,
+        "p95_s": 7.4943
+      },
+      "settled_responses_over_reservation": 0,
+      "system_fingerprint_reports": 37,
+      "unanswered_requests": 0,
+      "worker_transport": {
+        "max_s": 3.0079,
+        "median_s": 2.0886,
+        "n": 37,
+        "p95_s": 2.9284
+      }
+    },
+    "rerun": {
+      "accounted_usd": 1.66775535,
+      "all_success_fingerprints": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 460,
+        "vllm-v0.22.0-tp4-93a3d065": 3360
+      },
+      "http_status": {
+        "200": 3820
+      },
+      "phases": {
+        "reading_cache": 3820,
+        "reserving_budget": 3820,
+        "waiting_for_cache_lock": 3820,
+        "waiting_for_concurrency": 3820,
+        "waiting_for_rate_admission": 3820
+      },
+      "pre_dispatch": {
+        "max_s": 42.5956,
+        "median_s": 2.7416,
+        "n": 3820,
+        "p95_s": 15.8961
+      },
+      "settled_responses_over_reservation": 0,
+      "system_fingerprint_reports": 3820,
+      "unanswered_requests": 0,
+      "worker_transport": {
+        "max_s": 9.2364,
+        "median_s": 1.5258,
+        "n": 3820,
+        "p95_s": 3.8949
+      }
+    }
+  },
+  "source_composition": [
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 69,
+        "vllm-v0.22.0-tp4-93a3d065": 238
+      },
+      "experiment": "e1",
+      "policy": "event",
+      "stage": "executor",
+      "total": 307,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 45,
+        "vllm-v0.22.0-tp4-93a3d065": 159
+      },
+      "experiment": "e1",
+      "policy": "faithful_text",
+      "stage": "executor",
+      "total": 204,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 41,
+        "vllm-v0.22.0-tp4-93a3d065": 163
+      },
+      "experiment": "e1",
+      "policy": "faithful_typed",
+      "stage": "executor",
+      "total": 204,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 55,
+        "vllm-v0.22.0-tp4-93a3d065": 149
+      },
+      "experiment": "e1",
+      "policy": "no_memory",
+      "stage": "executor",
+      "total": 204,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 181,
+        "vllm-v0.22.0-tp4-93a3d065": 595
+      },
+      "experiment": "e1",
+      "policy": "rolling",
+      "stage": "executor",
+      "total": 776,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 127,
+        "vllm-v0.22.0-tp4-93a3d065": 516
+      },
+      "experiment": "e1",
+      "policy": "typed",
+      "stage": "executor",
+      "total": 643,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 86,
+        "vllm-v0.22.0-tp4-93a3d065": 274
+      },
+      "experiment": "e1",
+      "policy": "event",
+      "stage": "writer",
+      "total": 360,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 34,
+        "vllm-v0.22.0-tp4-93a3d065": 176
+      },
+      "experiment": "e1",
+      "policy": "rolling",
+      "stage": "writer",
+      "total": 210,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 27,
+        "vllm-v0.22.0-tp4-93a3d065": 174
+      },
+      "experiment": "e1",
+      "policy": "typed",
+      "stage": "writer",
+      "total": 201,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 102,
+        "vllm-v0.22.0-tp4-93a3d065": 383
+      },
+      "experiment": "e2",
+      "policy": "event",
+      "stage": "executor",
+      "total": 485,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 88,
+        "vllm-v0.22.0-tp4-93a3d065": 440
+      },
+      "experiment": "e2",
+      "policy": "faithful",
+      "stage": "executor",
+      "total": 528,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 42,
+        "vllm-v0.22.0-tp4-93a3d065": 211
+      },
+      "experiment": "e2",
+      "policy": "frozen",
+      "stage": "executor",
+      "total": 253,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 96,
+        "vllm-v0.22.0-tp4-93a3d065": 429
+      },
+      "experiment": "e2",
+      "policy": "rolling",
+      "stage": "executor",
+      "total": 525,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 41,
+        "vllm-v0.22.0-tp4-93a3d065": 174
+      },
+      "experiment": "e3",
+      "policy": "cascade",
+      "stage": "executor",
+      "total": 215,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 91,
+        "vllm-v0.22.0-tp4-93a3d065": 311
+      },
+      "experiment": "e3",
+      "policy": "event",
+      "stage": "executor",
+      "total": 402,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "historical",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 29,
+        "vllm-v0.22.0-tp4-93a3d065": 123
+      },
+      "experiment": "e3",
+      "policy": "event",
+      "stage": "memory_update",
+      "total": 152,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "preflight",
+      "counts": {
+        "vllm-v0.22.0-tp4-93a3d065": 19
+      },
+      "experiment": "repair_preflight",
+      "policy": "all",
+      "stage": "memory_update",
+      "total": 19,
+      "variant": "development"
+    },
+    {
+      "cohort": "preflight",
+      "counts": {
+        "vllm-v0.22.0-tp4-93a3d065": 18
+      },
+      "experiment": "repair_preflight",
+      "policy": "all",
+      "stage": "writer",
+      "total": 18,
+      "variant": "development"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 30,
+        "vllm-v0.22.0-tp4-93a3d065": 186
+      },
+      "experiment": "e1",
+      "policy": "event",
+      "stage": "executor",
+      "total": 216,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 31,
+        "vllm-v0.22.0-tp4-93a3d065": 185
+      },
+      "experiment": "e1",
+      "policy": "event",
+      "stage": "executor",
+      "total": 216,
+      "variant": "schema_text"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 29,
+        "vllm-v0.22.0-tp4-93a3d065": 187
+      },
+      "experiment": "e1",
+      "policy": "faithful_text",
+      "stage": "executor",
+      "total": 216,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 28,
+        "vllm-v0.22.0-tp4-93a3d065": 188
+      },
+      "experiment": "e1",
+      "policy": "faithful_typed",
+      "stage": "executor",
+      "total": 216,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 30,
+        "vllm-v0.22.0-tp4-93a3d065": 186
+      },
+      "experiment": "e1",
+      "policy": "rolling",
+      "stage": "executor",
+      "total": 216,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 30,
+        "vllm-v0.22.0-tp4-93a3d065": 186
+      },
+      "experiment": "e1",
+      "policy": "typed",
+      "stage": "executor",
+      "total": 216,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 63,
+        "vllm-v0.22.0-tp4-93a3d065": 283
+      },
+      "experiment": "e1",
+      "policy": "event",
+      "stage": "writer",
+      "total": 346,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 10,
+        "vllm-v0.22.0-tp4-93a3d065": 230
+      },
+      "experiment": "e1",
+      "policy": "event",
+      "stage": "writer",
+      "total": 240,
+      "variant": "schema_text"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 35,
+        "vllm-v0.22.0-tp4-93a3d065": 181
+      },
+      "experiment": "e1",
+      "policy": "rolling",
+      "stage": "writer",
+      "total": 216,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 30,
+        "vllm-v0.22.0-tp4-93a3d065": 178
+      },
+      "experiment": "e1",
+      "policy": "typed",
+      "stage": "writer",
+      "total": 208,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 36,
+        "vllm-v0.22.0-tp4-93a3d065": 252
+      },
+      "experiment": "e3",
+      "policy": "event",
+      "stage": "executor",
+      "total": 288,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 26,
+        "vllm-v0.22.0-tp4-93a3d065": 262
+      },
+      "experiment": "e3",
+      "policy": "event",
+      "stage": "executor",
+      "total": 288,
+      "variant": "schema_text"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 31,
+        "vllm-v0.22.0-tp4-93a3d065": 257
+      },
+      "experiment": "e3",
+      "policy": "faithful",
+      "stage": "executor",
+      "total": 288,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-3e04bf1c": 51,
+        "vllm-v0.22.0-tp4-93a3d065": 273
+      },
+      "experiment": "e3",
+      "policy": "event",
+      "stage": "memory_update",
+      "total": 324,
+      "variant": "legacy"
+    },
+    {
+      "cohort": "rerun",
+      "counts": {
+        "vllm-v0.22.0-tp4-93a3d065": 326
+      },
+      "experiment": "e3",
+      "policy": "event",
+      "stage": "memory_update",
+      "total": 326,
+      "variant": "schema_text"
+    }
+  ],
+  "units": "HTTP 200 responses count attempts, including structural retries. Pre-dispatch timing runs from cache-key construction to journaled dispatch and includes cache and queue waits. Network timing measures blocking transport on its worker thread."
+}
