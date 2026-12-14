@@ -184,3 +184,37 @@ async def test_extension_repetitions_have_distinct_ids_and_resume_exactly(tmp_pa
     resumed = await run_eal(provider, tmp_path/'extension', **extension_args)
     assert resumed['run_id'] == extension['run_id']
     assert resumed['coverage_complete'] and len(provider.requests) == n
+
+
+@pytest.mark.asyncio
+async def test_repair_protocol_matches_original_except_visible_schema(tmp_path):
+    import itertools
+    from lwim.eal_policies import canonical, nebius_event_tool, resolved_event_parameters
+
+    domain, cases, *_ = _resources()
+    cid = cases[0].case_id
+    provider = FakeProvider()
+    options = dict(models=["gptoss"], policies=["event"], case_ids=[cid],
+                   repetitions=1, include_one_shot=False, event_variants=["legacy", "schema_text"],
+                   controls=["faithful_typed"], cohort="repair_test", schedule_seed=123)
+    manifest = await run_eal(provider, tmp_path, **options)
+    assert manifest["coverage_complete"] and not manifest["job_errors"]
+    assert manifest["recorded_decisions"] == 18
+    assert len({k["metadata"]["repeat_id"] for _, k in provider.requests}) == len(provider.requests)
+    requests = [(m, k) for m, k in provider.requests if k["metadata"]["stage"] == "writer"]
+    checks = sorted(requests, key=lambda r: r[1]["metadata"]["checkpoint"])
+    schema = resolved_event_parameters(nebius_event_tool(domain)["function"]["parameters"])
+    assert '"$ref"' not in canonical(schema)
+    for _, group in itertools.groupby(checks, key=lambda r: r[1]["metadata"]["checkpoint"]):
+        arms = {k["metadata"]["protocol_variant"]: (m, k) for m, k in group}
+        original, old_options = arms["legacy"]
+        repaired, new_options = arms["schema_text"]
+        assert repaired[1:] == original[1:]
+        assert repaired[0]["content"] == original[0]["content"] + "\n\nFunction argument JSON Schema\n" + canonical(schema)
+        assert old_options["tools"] == new_options["tools"]
+        assert old_options["tool_choice"] == new_options["tool_choice"]
+    before = len(provider.requests)
+    again = await run_eal(provider, tmp_path, **options)
+    assert again["run_id"] == manifest["run_id"] and before == len(provider.requests)
+    with pytest.raises(ValueError, match="different EAL configuration"):
+        await run_eal(provider, tmp_path, **{**options, "event_variants": ["legacy"]})

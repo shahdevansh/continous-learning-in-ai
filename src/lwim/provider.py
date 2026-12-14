@@ -12,6 +12,7 @@ import asyncio
 import copy
 import hashlib
 import json
+import math
 import os
 import random
 import sqlite3
@@ -269,7 +270,8 @@ class NebiusProvider:
                  budget_usd: float = 300.0, soft_cap_usd: float = 200.0,
                  concurrency: int = 24, max_concurrency: int = 64, max_attempts: int = 3,
                  timeout: float = 120.0, transport: Callable | None = None,
-                 adaptive_concurrency: bool = True, cache_namespace: str | None = None):
+                 adaptive_concurrency: bool = True, cache_namespace: str | None = None,
+                 trace_stages: bool = False):
         self.project_root = Path(project_root)
         env = read_env_file(self.project_root / ".env")
         self.api_key = api_key or os.environ.get("NEBIUS_API_KEY") or env.get("NEBIUS_API_KEY", "")
@@ -283,7 +285,11 @@ class NebiusProvider:
         self.ledger = BudgetLedger(budget_path or self.project_root / "results/budget.sqlite", budget_usd)
         self.soft_cap_usd = min(soft_cap_usd, budget_usd)
         self.cache_namespace = cache_namespace or os.environ.get("LWIM_CACHE_NAMESPACE") or None
+        if not 1 <= concurrency <= max_concurrency:
+            raise ValueError("Invalid initial/maximum concurrency")
         self.gate = AdaptiveGate(concurrency, max_concurrency)
+        self.trace_stages = trace_stages
+        self._rate_locks: dict[str, asyncio.Lock] = {}
         self.max_attempts, self.timeout = max_attempts, timeout
         self.transport = transport or self._http
         self.adaptive_concurrency = adaptive_concurrency
@@ -374,12 +380,24 @@ class NebiusProvider:
             target["model_id"], target["verified"] = item["id"], True
             target["per_request_limits"] = item.get("per_request_limits") or {}
             price = item.get("pricing") or {}
+            target["context_length"] = int(item["context_length"]) if item.get("context_length") else None
+            target["pricing_source"] = {k: "catalog" if price.get(k) is not None else "config"
+                                        for k in ("prompt", "completion")}
+            target["request_usd"] = float(price.get("request") or 0)
+            if not math.isfinite(target["request_usd"]) or target["request_usd"] < 0:
+                raise ProviderError(f"Invalid catalog request fee for {alias}")
             for key, target_key in [("prompt", "input_usd_per_million"), ("completion", "output_usd_per_million")]:
                 if price.get(key) is not None:
-                    target[target_key] = float(price[key]) * 1_000_000
+                    per_million = float(price[key]) * 1_000_000
+                    if not math.isfinite(per_million) or per_million < 0:
+                        raise ProviderError(f"Invalid catalog price for {alias} {key}")
+                    target[target_key] = per_million
             resolved[alias] = {"available": True, "model_id": item["id"], "pricing": price,
                                "per_request_limits": item.get("per_request_limits"),
-                               "context_length": item.get("context_length")}
+                               "context_length": item.get("context_length"),
+                               "effective_prices_per_million": {k: target[k] for k in
+                                   ("input_usd_per_million", "output_usd_per_million")},
+                               "pricing_source": target["pricing_source"]}
         self.config["discovered_at"] = utc_now()
         if save:
             tmp = self.config_path.with_suffix(".json.tmp")
@@ -392,9 +410,18 @@ class NebiusProvider:
         # UTF-8 byte count is a conservative token bound, plus chat/template overhead.
         # Completion max includes reasoning tokens for these routes.
         input_bound = len(json.dumps(payload, ensure_ascii=False).encode()) + 4096
+        if self.trace_stages:
+            # The serving template can expand tool schemas. Its context window bounds
+            # the billed prompt even when the client cannot reproduce that rendering.
+            context_length = target.get("context_length")
+            if not isinstance(context_length, int) or context_length <= 0:
+                raise ProviderError("Trace-mode accounting needs a verified positive context_length")
+            if payload.get("n", 1) != 1:
+                raise ValueError("The study reserves one completion per request")
+            input_bound = context_length
         output_bound = int(payload.get("max_tokens", payload.get("max_completion_tokens", 8192)))
         return (input_bound * target["input_usd_per_million"]
-                + output_bound * target["output_usd_per_million"]) / 1_000_000
+                + output_bound * target["output_usd_per_million"]) / 1_000_000 + target.get("request_usd", 0)
 
     @staticmethod
     def _usage_cost(response: dict, target: dict) -> tuple[float | None, dict | None]:
@@ -403,9 +430,10 @@ class NebiusProvider:
             return None, None
         prompt = usage.get("prompt_tokens", usage.get("input_tokens"))
         completion = usage.get("completion_tokens", usage.get("output_tokens"))
-        if not isinstance(prompt, (int, float)) or not isinstance(completion, (int, float)):
+        if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in (prompt, completion)):
             return None, usage
-        return (prompt * target["input_usd_per_million"] + completion * target["output_usd_per_million"]) / 1_000_000, usage
+        cost = (prompt * target["input_usd_per_million"] + completion * target["output_usd_per_million"]) / 1_000_000
+        return cost + target.get("request_usd", 0), usage
 
     async def complete(self, messages: list[dict], *, model: str, tools: list[dict] | None = None,
                        tool_choice: str | dict | None = None, response_format: dict | None = None,
@@ -434,14 +462,28 @@ class NebiusProvider:
                 raise ValueError("extra_body cannot override model, messages, or output budget")
             payload.update(extra_body)
         meta = metadata or {}
+        started = time.monotonic()
         repeat_identity = {k: meta[k] for k in ("repetition", "repeat_id", "replicate", "writer_run_id", "cache_namespace") if k in meta}
+        if self.trace_stages:
+            for k in ("cohort", "experiment", "stage", "protocol_variant", "policy", "writer_model",
+                      "run_id", "case_id", "checkpoint", "trial_id", "call_id", "update_id", "attempt"):
+                if k in meta:
+                    repeat_identity[k] = meta[k]
         if self.cache_namespace is not None:
             repeat_identity["provider_cache_namespace"] = self.cache_namespace
         key = hashlib.sha256(json.dumps({"base_url": self.base_url, "request": payload, "repeat": repeat_identity},
                                        sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         if not use_cache:
             key = key + "-" + str(uuid4())
+        def phase(name, **details):
+            if self.trace_stages:
+                self._journal({"event": "phase", "phase": name, "timestamp": utc_now(),
+                               "elapsed_ms": (time.monotonic() - started) * 1000, "cache_key": key,
+                               "metadata": meta, **details})
+
+        phase("waiting_for_cache_lock")
         async with self._request_locks.setdefault(key, asyncio.Lock()):
+            phase("reading_cache")
             prior = self.ledger.cache_get(key) if use_cache else None
             if prior:
                 original = prior.get("_lwim", {})
@@ -454,10 +496,10 @@ class NebiusProvider:
                                   "metadata": meta, "latency_ms": 0.0}
                 self._journal({"event": "cache_hit", "timestamp": utc_now(), "cache_key": key, "metadata": meta})
                 return prior
-            return await self._complete_uncached(payload, target, model, key, meta)
+            return await self._complete_uncached(payload, target, model, key, meta, started, phase)
 
-    async def _complete_uncached(self, payload: dict, target: dict, alias: str, key: str, meta: dict):
-        total_start = time.monotonic()
+    async def _complete_uncached(self, payload: dict, target: dict, alias: str, key: str, meta: dict,
+                                 total_start: float, phase):
         total_cost = 0.0
         known_input_tokens = 0
         known_output_tokens = 0
@@ -468,21 +510,32 @@ class NebiusProvider:
         for attempt_number in range(1, self.max_attempts + 1):
             quota_id = str(uuid4())
             token_estimate = len(json.dumps(payload, ensure_ascii=False).encode()) / 3 + 2048 + payload["max_tokens"]
-            while delay := self.ledger.rate_reserve(quota_id, target["model_id"], token_estimate,
-                                                   target.get("per_request_limits") or {}):
-                await asyncio.sleep(delay)
+            phase("waiting_for_concurrency", transport_attempt=attempt_number)
             await self.gate.acquire()
             attempt_id = None
             request_sent = False
-            started = time.monotonic()
             retry_delay = min(20.0, 2 ** (attempt_number - 1) + random.random())
             try:
+                phase("waiting_for_rate_admission", transport_attempt=attempt_number)
+                # Limit database polling to one waiter per provider instance. Gate
+                # admission comes first so rate tokens are reserved close to dispatch.
+                async with self._rate_locks.setdefault(target["model_id"], asyncio.Lock()):
+                    while delay := self.ledger.rate_reserve(
+                        quota_id, target["model_id"], token_estimate, target.get("per_request_limits") or {}
+                    ):
+                        await asyncio.sleep(delay)
+                phase("reserving_budget", transport_attempt=attempt_number)
                 reserved = self._reservation(payload, target)
                 attempt_id = self.ledger.reserve(reserved, key)
                 attempt_ids.append(attempt_id)
+                admission = {}
+                if self.trace_stages:
+                    admission = {"elapsed_ms": (time.monotonic() - total_start) * 1000,
+                                 "context_length": target["context_length"], "concurrency": self.gate.limit}
                 self._journal({"event": "request", "timestamp": utc_now(), "attempt_id": attempt_id,
                                "cache_key": key, "model_alias": alias, "request": payload,
-                               "metadata": meta, "reservation_usd": reserved})
+                               "metadata": meta, "reservation_usd": reserved, **admission})
+                started = time.monotonic()
                 request_sent = True
                 status, headers, body = await self._send("POST", "chat/completions", payload)
                 attempt_network_latency_ms = float(headers.pop("_lwim_network_latency_ms", 0.0))
@@ -529,6 +582,7 @@ class NebiusProvider:
                     "cache_key": key, "cached": False, "model_alias": alias,
                     "requested_model": payload["model"], "response_model": response.get("model"),
                     "provider": "nebius", "request_id": response.get("id", key),
+                    "system_fingerprint": response.get("system_fingerprint"),
                     "cost_usd": total_cost, "incremental_cost_usd": total_cost,
                     "logical_cost_usd": total_cost, "accounted_usd": total_cost,
                     "cost_is_estimate": True, "cost_is_upper_bound": any_unknown_usage,
@@ -552,6 +606,7 @@ class NebiusProvider:
                 # The HTTP worker may still be billed; retain its entire reservation.
                 if attempt_id is not None:
                     self.ledger.settle(attempt_id, None, None)
+                phase("cancelled", dispatched=request_sent, transport_attempt=attempt_number)
                 raise
             except ProviderError as exc:
                 failed_network_ms = getattr(exc, "network_latency_ms", 0.0)

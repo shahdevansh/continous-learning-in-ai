@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,10 +23,53 @@ def emit(value):
     print(json.dumps(value, default=str), flush=True)
 
 
+def _choices(raw, allowed, option):
+    values = [value.strip() for value in raw.split(",")] if raw is not None else list(allowed)
+    unknown = set(values) - set(allowed)
+    if unknown:
+        raise ValueError(f"{option} includes unsupported values {sorted(unknown)}; choose from {', '.join(allowed)}")
+    return values
+
+
+def select_e3_conditions(models, policies):
+    """None retains the published default matrix and exact E2 reuse semantics."""
+    if models is None and policies is None:
+        return None
+    available = [("event", "qwen"), ("event", "gptoss"), ("event", "inkling"),
+                 ("cascade", "qwen"), ("faithful", "oracle")]
+    writers = _choices(models, ("qwen", "gptoss", "inkling", "oracle"), "--models")
+    methods = _choices(policies, ("event", "cascade", "faithful"), "--policies")
+    # Keep the historical condition list unless the caller positively selects
+    # the faithful control by its policy or oracle pseudo-writer.
+    if not ((policies is not None and "faithful" in methods) or (models is not None and "oracle" in writers)):
+        available = available[:-1]
+    selected = [(method, writer) for method, writer in available if method in methods and writer in writers]
+    if not selected:
+        raise ValueError("E3 filters match no supported writer/policy combination")
+    return selected
+
+
 async def run(args):
     from .provider import NebiusProvider
     from .eal import run_eal, plan_eal
     from .personal import run_personal
+    selected_e3 = None
+    e1_policy_filter = e3_policy_filter = args.policies
+    if args.experiment == "all" and args.policies is not None:
+        methods = _choices(args.policies, ("rolling", "typed", "event", "cascade", "faithful"), "--policies")
+        e1_policy_filter = ",".join(p for p in methods if p in {"rolling", "typed", "event"})
+        e3_policy_filter = ",".join(p for p in methods if p in {"event", "cascade", "faithful"})
+        if not e1_policy_filter or (not args.smoke and not e3_policy_filter):
+            raise ValueError("--experiment all needs a matching policy for each study; use --experiment e1 or e3")
+    if args.experiment in {"all", "e3"} and not args.smoke:
+        selected_e3 = select_e3_conditions(args.models, e3_policy_filter)
+        if selected_e3 is not None and args.reuse is not None:
+            raise ValueError("E3 writer/policy filters request fresh observations and are incompatible with --reuse")
+    if args.experiment == "e3" and args.smoke:
+        raise ValueError("the development smoke runs E1/E2; use --experiment e3 without --smoke for E3")
+    if args.experiment in {"all", "e1"}:
+        e1_models = _choices(args.models, ("qwen", "gptoss", "inkling"), "--models")
+        e1_policies = _choices(e1_policy_filter, ("rolling", "typed", "event"), "--policies")
     output = args.output or ROOT / "results" / ("smoke" if args.smoke else "primary")
     output.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
@@ -44,7 +88,7 @@ async def run(args):
             cases = args.cases.split(",") if args.cases else (plan_eal()["case_ids"][:1] if args.smoke else None)
             result = await run_eal(provider, output / "e1", case_ids=cases, repetitions=args.repetitions,
                                    repetition_offset=args.repetition_offset,
-                                   models=args.models.split(","), policies=args.policies.split(","),
+                                   models=e1_models, policies=e1_policies,
                                    include_one_shot=not (args.smoke or args.no_one_shot))
             emit({"completed": "e1", "decisions": result["recorded_decisions"], "errors": result["job_errors"],
                   "coverage_complete": result["coverage_complete"]})
@@ -56,8 +100,16 @@ async def run(args):
                                                   repetitions=args.repetitions, repetition_offset=args.repetition_offset, concurrency=args.concurrency)
                 emit({"completed": "e2", "decisions": results["e2"]["decision_rows"], "errors": results["e2"]["provider_errors"]})
             if args.experiment in {"all", "e3"} and not args.smoke:
-                reuse = args.reuse or (output / "e2" if (output / "e2/manifest.json").exists() else None)
+                reuse = args.reuse
+                if selected_e3 is None and reuse is None and (output / "e2/manifest.json").exists():
+                    reuse = output / "e2"
+                cohort = None
+                if selected_e3 is not None:
+                    cohort = os.environ.get("LWIM_CACHE_NAMESPACE") or (
+                        "cli-" + hashlib.sha256(str(output.resolve()).encode()).hexdigest()[:16])
                 results["e3"] = await run_personal(provider, output / "e3", mode="e3", reuse_dir=reuse,
+                                                  conditions=selected_e3,
+                                                  cohort=cohort,
                                                   repetitions=args.repetitions, repetition_offset=args.repetition_offset, concurrency=args.concurrency)
                 emit({"completed": "e3", "decisions": results["e3"]["decision_rows"], "errors": results["e3"]["provider_errors"]})
             return results
@@ -89,7 +141,8 @@ def main(argv=None):
     p.add_argument("--resume", action="store_true", help="Existing exact-config observations are always resumed safely")
     p.add_argument("--smoke", action="store_true"); p.add_argument("--output", type=Path)
     p.add_argument("--reuse", type=Path); p.add_argument("--cases")
-    p.add_argument("--models", default="qwen,gptoss,inkling"); p.add_argument("--policies", default="rolling,typed,event")
+    p.add_argument("--models", help="Comma-separated writer aliases for E1/E3 (E3 also accepts oracle)")
+    p.add_argument("--policies", help="Comma-separated policies for E1/E3: E1 rolling,typed,event; E3 event,cascade,faithful")
     p.add_argument("--no-one-shot", action="store_true")
     p.add_argument("--repetitions", type=int, default=1); p.add_argument("--concurrency", type=int, default=24)
     p.add_argument("--repetition-offset", type=int, default=0)
@@ -99,7 +152,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     os.chdir(ROOT)
     if args.command == "run":
-        return asyncio.run(run(args))
+        try:
+            return asyncio.run(run(args))
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.command == "preflight":
         from .preflight import preflight
         from .provider import NebiusProvider

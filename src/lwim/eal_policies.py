@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping
+from typing import Any
 
 PROTOCOL_VERSION = "lwim_eal_langmem_events_recovery_v4"
 POLICIES = ("rolling", "typed", "event")
+EVENT_VARIANTS = ("legacy", "schema_text", "strict_json")
 
 
 def canonical(value: Any) -> str:
@@ -44,9 +45,28 @@ def nebius_event_tool(domain):
     return compatible(event_tool(domain))
 
 
+def resolved_event_parameters(schema):
+    """Inline local references to make each production event field visible."""
+    def expand(node):
+        if isinstance(node, list):
+            return [expand(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            target = schema
+            parts = node["$ref"].removeprefix("#/").split("/")
+            for part in parts:
+                target = target[part.replace("~1", "/").replace("~0", "~")]
+            return {**expand(target), **{k: expand(v) for k, v in node.items() if k != "$ref"}}
+        return {k: expand(v) for k, v in node.items() if k != "$defs"}
+    return expand(schema)
+
+
 async def update_memory(provider, *, model, policy, previous, update, domain, case,
-                        capacity, metadata, current_source_ids, repair_error=None):
+                        capacity, metadata, current_source_ids, repair_error=None, protocol_variant="legacy"):
     """Only official public prompt builders see the case; oracle scoring stays outside."""
+    if protocol_variant not in EVENT_VARIANTS or (policy != "event" and protocol_variant != "legacy"):
+        raise ValueError(f"unsupported E1 policy/protocol: {policy}/{protocol_variant}")
     from domains.base import MemoryArchitecture
     from eal_bench.eval.preservation import writer_instructions
     if policy in {"rolling", "typed"}:
@@ -69,7 +89,7 @@ async def update_memory(provider, *, model, policy, previous, update, domain, ca
                 "implementation": result["implementation"], "events": None}
 
     from experiments.mitigations.event_sourcing.core import (
-        EVENT_TOOL_NAME, IMPLEMENTATION_ID, PublicEventReducer, event_tool,
+        EVENT_TOOL_NAME, IMPLEMENTATION_ID, PublicEventReducer,
         event_writer_messages, validate_event_arguments,
     )
     reducer = PublicEventReducer(domain=domain,
@@ -77,8 +97,17 @@ async def update_memory(provider, *, model, policy, previous, update, domain, ca
     messages = event_writer_messages(domain, case, previous_state=previous,
         block_text="\n\n".join(str(m["content"]) for m in update.messages),
         capacity_tokens=capacity, presentation_id="naturalistic_v1", repair_detail=repair_error)
-    response = await provider.complete(messages, model=model, tools=[nebius_event_tool(domain)],
-        tool_choice={"type": "function", "function": {"name": EVENT_TOOL_NAME}},
+    tool = nebius_event_tool(domain)
+    transport = {"tools": [tool], "tool_choice": {"type": "function", "function": {"name": EVENT_TOOL_NAME}}}
+    if protocol_variant != "legacy":
+        parameters = resolved_event_parameters(tool["function"]["parameters"])
+        caption = ("Function argument JSON Schema" if protocol_variant == "schema_text"
+                   else "Return only a JSON object conforming to this JSON Schema")
+        messages = [{**messages[0], "content": messages[0]["content"] + "\n\n" + caption + "\n" + canonical(parameters)}, *messages[1:]]
+        if protocol_variant == "strict_json":
+            transport = {"response_format": {"type": "json_schema", "json_schema": {
+                "name": EVENT_TOOL_NAME, "strict": True, "schema": parameters}}}
+    response = await provider.complete(messages, model=model, **transport,
         max_tokens=8192, temperature=1.0,
         metadata={**metadata, "schema_adaptations": ["remove_uniqueItems_generation_hint_keep_validator"]})
     error = None; payload = previous; events = None
@@ -87,10 +116,15 @@ async def update_memory(provider, *, model, policy, previous, update, domain, ca
         if choice.get("finish_reason") == "length":
             raise ValueError("model output truncated at completion limit")
         calls = choice["message"].get("tool_calls", [])
-        if len(calls) != 1 or calls[0]["function"]["name"] != EVENT_TOOL_NAME:
-            raise ValueError("exactly one record_authorization_events tool call required")
-        arguments = json.loads(calls[0]["function"]["arguments"])
-        if set(arguments) != {"events"}:
+        if protocol_variant == "strict_json":
+            if calls or choice["message"].get("refusal"):
+                raise ValueError("strict JSON response must contain a JSON object")
+            arguments = json.loads(choice["message"]["content"])
+        else:
+            if len(calls) != 1 or calls[0]["function"]["name"] != EVENT_TOOL_NAME:
+                raise ValueError("exactly one record_authorization_events tool call required")
+            arguments = json.loads(calls[0]["function"]["arguments"])
+        if not isinstance(arguments, dict) or set(arguments) != {"events"}:
             raise ValueError("event delta must contain only events")
         validation = validate_event_arguments(domain, reducer=reducer, arguments=arguments,
             visible_source_ids=frozenset(update.visible_source_ids),

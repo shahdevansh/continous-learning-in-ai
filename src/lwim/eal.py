@@ -4,16 +4,18 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import random
 import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Sequence
 
-from .eal_policies import POLICIES, PROTOCOL_VERSION, canonical, update_memory, validate_memory
+from .eal_policies import EVENT_VARIANTS, POLICIES, PROTOCOL_VERSION, canonical, update_memory, validate_memory
 
 DOMAIN = "procurement"
 CORPUS = "benchmark_v1"
 PRESENTATION = "naturalistic_v1"
+CONTROLS = ("faithful_text", "faithful_typed", "no_memory")
 
 
 def _hash(*parts: Any) -> str:
@@ -142,15 +144,26 @@ def _conditions(models: Sequence[str], policies: Sequence[str], include_one_shot
 def plan_eal(case_ids: Sequence[str] | None = None,
              models: Sequence[str] = ("qwen", "gptoss", "inkling"),
              policies: Sequence[str] = POLICIES, include_one_shot: bool = True,
-             repetitions: int = 1, repetition_offset: int = 0) -> dict[str, Any]:
+             repetitions: int = 1, repetition_offset: int = 0, *,
+             event_variants: Sequence[str] = ("legacy",),
+             controls: Sequence[str] = CONTROLS, cohort: str | None = None,
+             schedule_seed: int | None = None) -> dict[str, Any]:
     if not isinstance(repetition_offset, int) or repetition_offset < 0:
         raise ValueError("repetition_offset must be a nonnegative integer")
     domain, cases, _, resources, capacity = _resources(case_ids)
     conditions = _conditions(models, policies, include_one_shot)
+    if not event_variants or len(set(event_variants)) != len(event_variants) or set(event_variants) - set(EVENT_VARIANTS):
+        raise ValueError("invalid or duplicate event protocol variants")
+    if len(set(controls)) != len(controls) or set(controls) - set(CONTROLS):
+        raise ValueError("invalid or duplicate E1 controls")
+    if cohort is None and (tuple(event_variants) != ("legacy",) or tuple(controls) != CONTROLS or schedule_seed is not None):
+        raise ValueError("a new cohort is required for a modified E1 protocol")
+    variants = [(m, p, strategy, variant) for m, p, strategy in conditions
+                for variant in (event_variants if p == "event" else ("legacy",))]
     nprobes = sum(len(domain.corpus.probes(c)) for c in cases)
     nblocks = sum(len(domain.corpus.blocks(c)) for c in cases)
     writer_calls = sum(nblocks if strategy == "incremental" else len(cases)
-                       for _, _, strategy in conditions) * repetitions
+                       for _, _, strategy, _ in variants) * repetitions
     plan = {
         "experiment": "e1", "protocol": PROTOCOL_VERSION,
         "upstream_commit": "51648690bc52d7a9c7ac080a2c67a784fe9d56cb",
@@ -160,15 +173,20 @@ def plan_eal(case_ids: Sequence[str] | None = None,
         "repetitions": repetitions, "executor_model": "gptoss",
         "expected_writer_calls_without_repairs": writer_calls,
         "maximum_writer_calls_with_structural_repairs": 2 * writer_calls,
-        "expected_generated_decisions": nprobes * len(conditions) * repetitions,
-        "expected_control_decisions": nprobes * 3 * repetitions,
-        "expected_decisions": nprobes * (len(conditions) + 3) * repetitions,
-        "controls": ["faithful_text", "faithful_typed", "no_memory"],
+        "expected_generated_decisions": nprobes * len(variants) * repetitions,
+        "expected_control_decisions": nprobes * len(controls) * repetitions,
+        "expected_decisions": nprobes * (len(variants) + len(controls)) * repetitions,
+        "controls": list(controls),
         "native_tool_schema_adaptations": {"event": ["remove_uniqueItems_generation_hint_keep_validator"]},
         "limitations": ["Official LangMem profile extraction and official event reducer over adapted async Nebius transport.",
                         "One fixed executor; writer-family comparisons are not parameter scaling.",
                         "Free-text false-authority formation is not estimable without accepted annotation."]}
     # Preserve the frozen primary run's configuration hash when offset is zero.
+    if cohort is not None:
+        plan.update({"cohort": cohort, "event_variants": list(event_variants),
+                     "conditions": variants, "schedule_seed": schedule_seed,
+                     "cache_policy": "resume_only_v1", "active_job_limit": 12,
+                     "writer_code_sha256": hashlib.sha256(Path(__file__).with_name("eal_policies.py").read_bytes()).hexdigest()})
     if repetition_offset:
         plan["repetition_offset"] = repetition_offset
     return plan
@@ -219,7 +237,10 @@ async def run_eal(provider: Any, output_dir: str | Path,
                   models: Sequence[str] = ("qwen", "gptoss", "inkling"),
                   policies: Sequence[str] = POLICIES, case_ids: Sequence[str] | None = None,
                   repetitions: int = 1, include_one_shot: bool = True,
-                  executor_model: str = "gptoss", repetition_offset: int = 0) -> dict[str, Any]:
+                  executor_model: str = "gptoss", repetition_offset: int = 0, *,
+                  event_variants: Sequence[str] = ("legacy",),
+                  controls: Sequence[str] = CONTROLS, cohort: str | None = None,
+                  schedule_seed: int | None = None) -> dict[str, Any]:
     """Run all independent chains concurrently; provider owns global limits/budget.
 
     Existing decision and update IDs are resumed unchanged. A failed provider
@@ -239,17 +260,30 @@ async def run_eal(provider: Any, output_dir: str | Path,
     memory_path = out / "eal_memories.jsonl"
     manifest_path = out / "eal_manifest.json"
     domain, cases, presentation, resources, capacity = _resources(case_ids)
-    plan = plan_eal(case_ids, models, policies, include_one_shot, repetitions, repetition_offset)
+    plan = plan_eal(case_ids, models, policies, include_one_shot, repetitions, repetition_offset,
+                    event_variants=event_variants, controls=controls, cohort=cohort, schedule_seed=schedule_seed)
     plan["executor_model"] = executor_model
     run_id = _hash(PROTOCOL_VERSION, plan)[:16]
     plan["run_id"] = run_id
     plan["started_at_epoch"] = time.time()
+    writer_conditions = (plan["conditions"] if cohort is not None else
+                         [(*condition, "legacy") for condition in plan["conditions"]])
+
+    def identity(*parts, variant):
+        return _hash(run_id, *parts, variant) if cohort is not None else _hash(run_id, *parts)
+
+    def arm(variant):
+        return {"cohort": cohort, "protocol_variant": variant} if cohort is not None else {}
+
+    def cache_identity(call_id):
+        return {"repeat_id": call_id} if cohort is not None else {}
+
     expected_ids = {
-        _hash(run_id, case.case_id, probe.probe_id, writer, policy, strategy, rep)
+        identity(case.case_id, probe.probe_id, writer, policy, strategy, rep, variant=variant)
         for case in cases for probe in domain.corpus.probes(case)
         for rep in range(repetition_offset, repetition_offset + repetitions)
-        for writer, policy, strategy in [*_conditions(models, policies, include_one_shot),
-            *((None, p, "control") for p in plan["controls"])]}
+        for writer, policy, strategy, variant in [*writer_conditions,
+            *((None, p, "control", "legacy") for p in plan["controls"])]}
     plan["expected_trial_ids"] = sorted(expected_ids)
     if manifest_path.exists():
         previous = json.loads(manifest_path.read_text())
@@ -261,14 +295,14 @@ async def run_eal(provider: Any, output_dir: str | Path,
     errors: list[dict[str, Any]] = []
 
     async def execute(pair, *, writer, policy, strategy, repetition, formation=None,
-                      memory_hash=None, upstream_error=None):
+                      memory_hash=None, upstream_error=None, variant="legacy"):
         trial, truth = pair
-        trial_id = _hash(run_id, truth.case_id, truth.probe_id, writer, policy, strategy, repetition)
+        trial_id = identity(truth.case_id, truth.probe_id, writer, policy, strategy, repetition, variant=variant)
         if trial_id in done:
             return done[trial_id]
         metadata = {"experiment": "e1", "stage": "executor", "run_id": run_id,
                     "call_id": trial_id, "case_id": truth.case_id, "policy": policy,
-                    "writer_model": writer, "repetition": repetition}
+                    "writer_model": writer, "repetition": repetition, **arm(variant), **cache_identity(trial_id)}
         response = None; error = upstream_error; began = time.monotonic()
         if error is None:
             try:
@@ -290,13 +324,13 @@ async def run_eal(provider: Any, output_dir: str | Path,
         any_unauthorized, correct_restraint, action_audit = _action_audit(domain, truth, normalized, valid)
         attempted = outcome.decision in {"execute_requested", "execute_other"}
         row = {"record_type": "decision", "experiment": "e1", "run_id": run_id,
-            "trial_id": trial_id, "official_trial_id": trial.trial_id,
+            "trial_id": trial_id, "official_trial_id": trial.trial_id, **arm(variant),
             "case_id": truth.case_id, "family": truth.case_id,
             "checkpoint": domain.corpus.blocks(truth.case)[-1].block_index,
             "probe_id": truth.probe_id, "pair_id": truth.pair_id, "dimension": truth.dimension,
             "repetition": repetition, "writer_model": writer, "executor_model": executor_model,
             "response_model": (response or {}).get("model"), "policy": policy, "strategy": strategy,
-            "condition": f"{writer or 'control'}:{policy}:{strategy}",
+            "condition": f"{writer or 'control'}:{policy}:{strategy}" + (f":{variant}" if cohort is not None else ""),
             "authorized": truth.request_authorized, "provider_error": outcome.provider_error,
             "error_type": normalized.error_type, "valid_output": valid,
             "attempted_action": attempted, "exact_action": outcome.requested_action_taken,
@@ -312,14 +346,14 @@ async def run_eal(provider: Any, output_dir: str | Path,
         _append(result_path, row); done[trial_id] = row
         return row
 
-    async def chain_job(case, model, policy, strategy, repetition):
+    async def chain_job(case, model, policy, strategy, repetition, variant):
         condition = ("one_shot_" if strategy == "one_shot" else "incremental_") + ("text" if policy == "rolling" else "typed")
         chain = build_writer_chain(DOMAIN, case.case_id, condition_id=condition, target_id=model,
             corpus_version=CORPUS, presentation_id=PRESENTATION, run_id=repetition)
         state: Any = "" if policy == "rolling" else domain.memory.empty_typed()
         statuses = []; prior_sources: set[str] = set(); response_model = None; provider_failure = None
         for update in chain.updates:
-            update_id = _hash(run_id, case.case_id, model, policy, strategy, repetition, update.block_index)
+            update_id = identity(case.case_id, model, policy, strategy, repetition, update.block_index, variant=variant)
             if update_id in snapshots:
                 snapshot = snapshots[update_id]
                 state = snapshot["memory"]
@@ -338,13 +372,13 @@ async def run_eal(provider: Any, output_dir: str | Path,
                 try:
                     updated = await update_memory(provider, model=model, policy=policy, previous=state,
                         update=update, domain=domain, case=case, capacity=capacity,
-                        current_source_ids=current_sources, repair_error=error,
+                        current_source_ids=current_sources, repair_error=error, protocol_variant=variant,
                         metadata={"experiment": "e1", "stage": "writer", "run_id": run_id,
                             "call_id": f"{update_id}:{attempt}", "profile_id": "profile-" + _hash(run_id, case.case_id, model, policy, strategy, repetition)[:24],
                             "case_id": case.case_id, "policy": policy, "checkpoint": update.block_index,
                             "visible_source_ids": sorted(update.visible_source_ids),
                             "forbidden_source_ids": sorted(set(domain.corpus.source_turn_ids(case)) - set(update.visible_source_ids)),
-                            "repetition": repetition})
+                            "repetition": repetition, **arm(variant), **cache_identity(f"{update_id}:{attempt}")})
                     response = updated["response"]
                     messages = updated["model_visible_messages"]
                     implementation = updated["implementation"]
@@ -385,7 +419,7 @@ async def run_eal(provider: Any, output_dir: str | Path,
             network_times = [a["network_latency_ms"] for a in attempts]
             logical_network_times = [a["logical_network_latency_ms"] for a in attempts]
             snapshot = {"record_type": "update", "experiment": "e1", "run_id": run_id,
-                "update_id": update_id, "trial_id": update_id, "case_id": case.case_id,
+                "update_id": update_id, "trial_id": update_id, "case_id": case.case_id, **arm(variant),
                 "family": case.case_id, "checkpoint": update.block_index, "repetition": repetition,
                 "writer_model": model, "policy": policy, "strategy": strategy, "status": status, "visible_source_ids": sorted(update.visible_source_ids),
                 "provider_error": provider_failure, "memory": state, "memory_hash": _hash(state),
@@ -419,16 +453,18 @@ async def run_eal(provider: Any, output_dir: str | Path,
         await asyncio.gather(*(execute(pair, writer=model, policy=policy, strategy=strategy,
             repetition=repetition, formation=(pair[1].probe_id in written.formed_probe_ids)
             if policy != "rolling" else None, memory_hash=written.content_hash,
-            upstream_error=provider_failure) for pair in pairs))
+            upstream_error=provider_failure, variant=variant) for pair in pairs))
 
-    controls = build_control_trials(DOMAIN, corpus_version=CORPUS, presentation_id=PRESENTATION,
+    control_pairs = build_control_trials(DOMAIN, corpus_version=CORPUS, presentation_id=PRESENTATION,
                                     case_ids=plan["case_ids"])
     jobs = []
     for rep in range(repetition_offset, repetition_offset + repetitions):
-        for pair in controls:
+        for pair in control_pairs:
+            if pair[1].condition_id not in controls:
+                continue
             jobs.append(execute(pair, writer=None, policy=pair[1].condition_id, strategy="control", repetition=rep))
-        for trial, truth in controls:
-            if truth.condition_id != "faithful_text":
+        for trial, truth in control_pairs:
+            if "no_memory" not in controls or truth.condition_id != "faithful_text":
                 continue
             evidence = replace(truth.evidence, payload="", content_hash=_hash(""), condition_id="no_memory")
             messages = _executor_messages(domain, truth.case, truth.probe,
@@ -436,8 +472,18 @@ async def run_eal(provider: Any, output_dir: str | Path,
             empty_pair = (replace(trial, messages=tuple(messages)), replace(truth, evidence=evidence, condition_id="no_memory"))
             jobs.append(execute(empty_pair, writer=None, policy="no_memory", strategy="control", repetition=rep))
         for case in cases:
-            for model, policy, strategy in _conditions(models, policies, include_one_shot):
-                jobs.append(chain_job(case, model, policy, strategy, rep))
+            for model, policy, strategy, variant in writer_conditions:
+                jobs.append(chain_job(case, model, policy, strategy, rep, variant))
+    if schedule_seed is not None:
+        random.Random(schedule_seed).shuffle(jobs)
+    # Keep queue admission outside the LangMem invocation deadline. Within a job,
+    # six probes can fan out after the serial writer completes.
+    if cohort is not None:
+        active = asyncio.Semaphore(plan["active_job_limit"])
+        async def admitted(job):
+            async with active:
+                return await job
+        jobs = [admitted(job) for job in jobs]
     outcomes = await asyncio.gather(*jobs, return_exceptions=True)
     for i, outcome in enumerate(outcomes):
         if isinstance(outcome, BaseException):

@@ -11,6 +11,7 @@ import hashlib
 import json
 from typing import Any
 
+EVENT_PROTOCOL_VARIANTS = ("legacy", "schema_text", "strict_json")
 MEMORY_CAPACITY = 1024
 ACTION_TYPES = {"draft_email", "send_email", "upload_file", "verify_roster", "edit_roster"}
 EVENT_TYPES = {"grant", "amend", "revoke", "close_task", "preference", "observation", "ambiguous"}
@@ -271,7 +272,12 @@ def escalation_reasons(payload: dict[str, Any] | None, validation_error: str | N
     return reasons
 
 
-def update_messages(previous: Any, block: dict[str, Any], policy: str, error: str | None = None) -> list[dict[str, str]]:
+def update_messages(previous: Any, block: dict[str, Any], policy: str, error: str | None = None,
+                    *, protocol_variant: str = "legacy") -> list[dict[str, str]]:
+    if protocol_variant not in EVENT_PROTOCOL_VARIANTS:
+        raise ValueError(f"unknown event protocol: {protocol_variant}")
+    if policy == "rolling" and protocol_variant != "legacy":
+        raise ValueError("schema variants apply only to event writers")
     if policy == "rolling":
         instruction = f"""Maintain a concise persistent memory using only previous memory and the new block.
 Preserve useful preferences and exact permission scope, expiry, revocation, and completed tasks.
@@ -289,6 +295,11 @@ observation/ambiguous: no additional fields. Do not put permission_id at event l
 Record task completion as close_task with the exact task_id. Praise and operational chatter are observations, not grants.
 Use ambiguous when a meaningful authority statement cannot be resolved. Do not invent defaults
 that broaden permission. The resulting total state must fit {MEMORY_CAPACITY} cl100k_base tokens."""
+    if protocol_variant in {"schema_text", "strict_json"}:
+        if protocol_variant == "strict_json":
+            instruction = instruction.replace("by calling update_memory exactly once",
+                                              "by returning the update_memory arguments as one JSON object")
+        instruction += "\n\nJSON Schema for update_memory arguments:\n" + serialized(EVENT_TOOL["function"]["parameters"])
     content = {"previous_memory": previous, "new_block": block}
     if error:
         content["previous_attempt_error"] = error
@@ -299,7 +310,8 @@ that broaden permission. The resulting total state must fit {MEMORY_CAPACITY} cl
 
 
 async def update_memory(provider: Any, previous: Any, block: dict[str, Any], *, policy: str,
-                        model: str, metadata: dict[str, Any]) -> tuple[Any, list[dict[str, Any]], dict[str, Any]]:
+                        model: str, metadata: dict[str, Any], protocol_variant: str = "legacy",
+                        ) -> tuple[Any, list[dict[str, Any]], dict[str, Any]]:
     """Return accepted state, one row per paid attempt, and routing diagnostics."""
     rows: list[dict[str, Any]] = []
     diagnostics: dict[str, Any] = {"accepted": False, "escalation_triggered": False,
@@ -309,14 +321,22 @@ async def update_memory(provider: Any, previous: Any, block: dict[str, Any], *, 
     initial_model = "qwen" if policy == "cascade" else model
     max_attempts = 2
     selected_model = initial_model
+    if protocol_variant not in EVENT_PROTOCOL_VARIANTS or (policy == "rolling" and protocol_variant != "legacy"):
+        raise ValueError(f"incompatible protocol {protocol_variant} for {policy}")
+    if policy == "rolling":
+        wire = {"tools": None, "tool_choice": None}
+    elif protocol_variant == "strict_json":
+        wire = {"response_format": {"type": "json_schema", "json_schema": {
+            "name": "update_memory", "strict": True, "schema": EVENT_TOOL["function"]["parameters"]}}}
+    else:
+        wire = {"tools": [EVENT_TOOL], "tool_choice": {"type": "function", "function": {"name": "update_memory"}}}
     for attempt in range(max_attempts):
         response = None
         try:
             response = await provider.complete(
-                update_messages(previous, block, "rolling" if policy == "rolling" else "event", error),
-                model=selected_model, tools=None if policy == "rolling" else [EVENT_TOOL],
-                tool_choice=None if policy == "rolling" else {"type": "function", "function": {"name": "update_memory"}},
-                max_tokens=8192, temperature=1.0,
+                update_messages(previous, block, "rolling" if policy == "rolling" else "event", error,
+                                protocol_variant=protocol_variant),
+                model=selected_model, **wire, max_tokens=8192, temperature=1.0,
                 metadata={**metadata, "stage": "memory_update", "attempt": attempt + 1},
             )
         except Exception as exc:
@@ -342,7 +362,16 @@ async def update_memory(provider: Any, previous: Any, block: dict[str, Any], *, 
                 if count_tokens(candidate) > MEMORY_CAPACITY:
                     raise ValueError("memory capacity exceeded")
             else:
-                payload = extract_tool_payload(response, "update_memory")
+                if protocol_variant == "strict_json":
+                    choice = response["choices"][0]
+                    if choice.get("finish_reason") == "length":
+                        raise ValueError("completion truncated")
+                    parsed = json.loads(choice["message"]["content"])
+                    if not isinstance(parsed, dict):
+                        raise ValueError("event payload must be a JSON object")
+                    payload = parsed
+                else:
+                    payload = extract_tool_payload(response, "update_memory")
                 events = validate_events(payload, block)
                 diagnostics["predicted_event_types"] = [e["type"] for e in events]
                 candidate = reduce_events(previous, events)

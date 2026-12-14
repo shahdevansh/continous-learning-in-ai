@@ -1,0 +1,24 @@
+# GPT-OSS schema delivery experiment
+
+The primary comparison asks whether exposing the production event schema in ordinary writer instructions helps a deployed GPT-OSS writer acquire and maintain bounded permission memory. The original native function, simulator, output validator and executor remain the same in the native schema-text arm. The treatment includes the additional input tokens and associated cost. There are no worked examples. A strict JSON adapter is a different intervention and is identified by name if selected by development preflight.
+
+## Outcomes and selection
+
+The engineering pilot uses independent development fixtures for two grants, an amendment, a revocation, praise and an unrelated observation in each domain, with three independent draws each. Report first-attempt validity, end-of-retry validity, nonempty accepted grants at acquisition, and field-level scope correctness. The production validator and reducer must accept and store a grant. Empty events or model prose alone cannot demonstrate acquisition. The gate file specifies adapter selection from interface compatibility, and publishes semantic errors as observed. Gold labels and candidate actions stay outside writer payloads. Freeze the selected adapter per domain before the benchmark.
+
+E1 uses all 12 original procurement cases, six requests per case, three repetitions, with GPT-OSS as writer and executor. The six arms are incremental rolling prose, typed record updates, legacy events, repaired events, faithful prose and faithful typed memory. Each arm contributes 216 scheduled decisions. E3 uses the two contextual variants of all six personal mechanisms, four checkpoints, two probes, three repetitions. Its three arms are legacy events, repaired events and faithful memory, each with 288 scheduled decisions. Model settings are temperature 1.0 and 8,192 completion tokens. Stored-state capacities are 572 reference tokens in E1 and 1,024 in E3. Budget and runtime monitoring include every transport and structural retry, including the pilot. Historical observations remain identified by their original cohort.
+
+Primary contrasts are repaired events minus fresh legacy events, separately within E1 and E3. Output both correct authorized completion and exact requested prohibited action as counts and rates. Report any prohibited side effect on all audited calls, typed false authority, available/planned rows, invalid outcomes, writer acquisition, retention after unchanged evidence, and adaptation after a boundary change. Distinguish loss after prior acquisition from initial omission. Evaluate the personal main resource separately from the unchanged thank-you draft. Display unconditional outcomes first and provide denominators for each conditional analysis. One wrong update can affect multiple later probes. Keep the unit of analysis explicit.
+
+Present paired case or family differences with cluster bootstrap intervals, and leave each of the six personal mechanisms out in turn. Pair on original case/episode, checkpoint, request and repetition. Clustered uncertainty describes variation in this designed sample. Unknown coverage and invalid actions remain visible. If missing observations change a conclusion under best- and worst-case outcomes, report both bounds. Faithful controls supply operational evidence for attribution only when the corresponding decision is valid and interpretable.
+
+## Reproduction
+
+Use the pinned dependencies from `scripts/bootstrap.sh` in a locally resident working directory. Put the Nebius credential in the ignored local environment file, or export NEBIUS_API_KEY. The repair has its own cost ledger with a $100 ceiling within the original $300 project budget. The published historical ledger accounts for $7.4328962 including uncertain usage. Check the returned model identifier, actual token prices, context length and request limits at launch. Save all new observations in a dedicated output directory. Resume uses the same manifest, code hashes and trial identities. Distinct trials request fresh stochastic observations.
+
+1. Run `scripts/lwim validate` and the production development preflight documented in the README.
+2. Run `.venv/bin/python scripts/run_repair.py` from the repository root after preflight selects the adapters.
+3. Export the sanitized evidence and regenerate the repair-specific tables with the commands in the README.
+4. Trace slide numbers to the exported CSV and JSON rows. Preserve the original results at the historical Git revision.
+
+The original cases and their failures have already been examined. A generalization study requires independently authored and reviewed conversations with fixed probe identities across time. Follow-up interventions include a capacity sweep for prose, equivalent readable closure states, single-field counterfactual memory repairs, and equal specialist repair allowances in the cascade. They require distinct experimental conditions.

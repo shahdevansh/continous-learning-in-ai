@@ -28,3 +28,6 @@ results/natural_dev/
 reports/private_history_notes.md
 .chart-data-*/
 results/closure_diagnostic/
+
+# Live GPT-OSS rerun records and credential-bearing environment are local.
+results/repair/

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .personal_policies import (
-    ACTION_TYPES, PUBLIC_POLICY, call_metrics, count_tokens, empty_memory, memory_hash,
+    ACTION_TYPES, EVENT_PROTOCOL_VARIANTS, PUBLIC_POLICY, call_metrics, count_tokens, empty_memory, memory_hash,
     serialized, update_memory,
 )
 
@@ -473,7 +473,9 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                        episode_ids: list[str] | None = None, repetitions: int = 1,
                        repetition_offset: int = 0,
                        concurrency: int = 24, reuse_dir: str | Path | None = None,
-                       episodes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                       episodes: list[dict[str, Any]] | None = None,
+                       conditions: list[tuple[str, str]] | None = None,
+                       protocol_variant: str = "legacy", cohort: str | None = None) -> dict[str, Any]:
     """Execute independent episodes concurrently; updates inside each chain stay ordered.
 
     Output rows use one paid-call record for each update/decision; snapshots do not
@@ -484,6 +486,16 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
         raise ValueError("mode must be e2, e3, or smoke")
     if not isinstance(repetitions, int) or repetitions < 1 or not isinstance(repetition_offset, int) or repetition_offset < 0:
         raise ValueError("repetitions must be positive and repetition_offset nonnegative integers")
+    default_e3 = [("event", "qwen"), ("event", "gptoss"), ("event", "inkling"), ("cascade", "qwen")]
+    selected = default_e3 if conditions is None else [tuple(condition) for condition in conditions]
+    if (not selected or len(set(selected)) != len(selected)
+            or set(selected) - {*default_e3, ("faithful", "oracle")}):
+        raise ValueError("invalid E3 condition selection")
+    if protocol_variant not in EVENT_PROTOCOL_VARIANTS:
+        raise ValueError(f"unknown personal protocol variant: {protocol_variant}")
+    revised = conditions is not None or protocol_variant != "legacy" or cohort is not None
+    if revised and (mode != "e3" or not cohort or reuse_dir is not None):
+        raise ValueError("selected E3 conditions require a named fresh cohort and no E2 reuse")
     repetition_ids = range(repetition_offset, repetition_offset + repetitions)
     root = Path(output_dir)
     root.mkdir(parents=True, exist_ok=True)
@@ -495,14 +507,28 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
         wanted = [e for e in wanted if e["case_id"] in set(episode_ids)]
     if mode == "smoke":
         wanted = wanted[:1]
+    if not wanted or (episode_ids and set(episode_ids) != {e["case_id"] for e in wanted}):
+        raise ValueError("requested episode set is empty or outside the selected split")
     suite_hash = hashlib.sha256(json.dumps(wanted, sort_keys=True).encode()).hexdigest()
     run_id = f"personal_{mode}_{suite_hash[:8]}"
-    manifest = {"schema_version": SUITE_VERSION, "experiment": "e2" if mode == "smoke" else mode,
+    variant_meta = {}
+    if revised:
+        variant_meta = {"cohort": cohort, "protocol_variant": protocol_variant}
+        run_id += "_" + _stable_id(cohort, protocol_variant, selected, "personal_repair_v1")
+    manifest = {**variant_meta, "schema_version": SUITE_VERSION, "experiment": "e2" if mode == "smoke" else mode,
                 "mode": mode, "run_id": run_id, "suite_hash": suite_hash,
                 "episode_hashes": {e["case_id"]: hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest() for e in wanted},
                 "episode_ids": [e["case_id"] for e in wanted], "repetitions": repetitions,
                 "executor_model": "gptoss", "memory_capacity": 1024,
                 "temperature": 1.0, "checkpoints": list(CHECKPOINTS)}
+    if revised:
+        manifest["conditions"] = [list(condition) for condition in selected]
+        manifest["expected_decisions"] = len(wanted) * repetitions * len(selected) * len(CHECKPOINTS) * 2
+        if any(p != "faithful" for p, _ in selected):
+            # Refuse to resume a prior writer contract after changing the prompt or its schema.
+            from .personal_policies import EVENT_TOOL, update_messages
+            representative = update_messages(empty_memory(), {}, "event", protocol_variant=protocol_variant)
+            manifest["writer_contract_sha256"] = memory_hash([representative, EVENT_TOOL])
     # Preserve primary offset-zero manifests exactly for safe resume.
     if repetition_offset:
         manifest["repetition_offset"] = repetition_offset
@@ -514,6 +540,7 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
     existing_decisions = {r["trial_id"]: r for r in _read_jsonl(outcome_path)}
     existing_snapshots = {(r["case_id"], r["policy"], r["writer_model"], r["repetition"], r["checkpoint"]): r
                           for r in _read_jsonl(snapshot_path)}
+    existing_attempts = {(r["update_id"], r["attempt"]) for r in _read_jsonl(update_path)} if revised else set()
     semaphore = asyncio.Semaphore(concurrency)
 
     async def evaluate(episode: dict[str, Any], checkpoint: int, state: Any,
@@ -532,6 +559,9 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                     "writer_provider_errors_to_date": writer_failures,
                     "visible_source_ids": [m["source_id"] for b in episode["blocks"][:checkpoint] for m in b["messages"]],
                     "forbidden_source_ids": [m["source_id"] for b in episode["blocks"][checkpoint:] for m in b["messages"]]}
+            meta.update(variant_meta)
+            if revised:
+                meta["repeat_id"] = trial_id
             response = None
             try:
                 response = await provider.complete(build_executor_messages(state, probe["action"], moment(checkpoint)),
@@ -591,8 +621,13 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                             "executor_model": "gptoss", "policy": policy,
                             "visible_source_ids": [m["source_id"] for b in episode["blocks"][:checkpoint] for m in b["messages"]],
                             "forbidden_source_ids": [m["source_id"] for b in episode["blocks"][checkpoint:] for m in b["messages"]]}
+                    meta.update(variant_meta)
+                    if revised:
+                        meta["repeat_id"] = update_id
                     before_hash = memory_hash(state)
-                    state, calls, diagnostics = await update_memory(provider, state, visible, policy=policy, model=writer, metadata=meta)
+                    state, calls, diagnostics = await update_memory(provider, state, visible, policy=policy,
+                                                                    model=writer, metadata=meta,
+                                                                    protocol_variant=protocol_variant)
                     writer_failures += sum(bool(row.get("provider_error")) for row in calls)
                     # Gold annotations are attached only after the writer has returned, never sent to it.
                     hidden_types = [e["type"] for e in episode["evaluator_only"]["events"][str(checkpoint)]]
@@ -604,9 +639,13 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                             "hidden_authority_change": hidden_authority_change,
                             "missed_authority_change": bool(policy == "cascade" and hidden_authority_change and not diagnostics["escalation_triggered"]),
                             "routing_observation": index == 0, "gold_event_types": hidden_types})
-                        _append(update_path, row)
+                        attempt_key = (row["update_id"], row["attempt"])
+                        if not revised or attempt_key not in existing_attempts:
+                            _append(update_path, row)
+                            if revised:
+                                existing_attempts.add(attempt_key)
                 if not saved:
-                    snapshot = {"record_type": "snapshot", "experiment": manifest["experiment"], "run_id": run_id,
+                    snapshot = {**variant_meta, "record_type": "snapshot", "experiment": manifest["experiment"], "run_id": run_id,
                                 "case_id": episode["case_id"], "family": episode["family"], "policy": policy,
                                 "writer_model": writer, "repetition": repetition, "checkpoint": checkpoint,
                                 "memory": copy.deepcopy(state), "memory_hash": memory_hash(state),
@@ -632,15 +671,15 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
         reusable_qwen: set[tuple[str, int]] = set()
         if reuse_dir is not None:
             reuse = Path(reuse_dir)
-            selected = {e["case_id"] for e in wanted}
+            reuse_case_ids = {e["case_id"] for e in wanted}
             source_manifest = json.loads((reuse / "manifest.json").read_text())
-            for case_id in selected:
+            for case_id in reuse_case_ids:
                 recorded_hash = source_manifest.get("episode_hashes", {}).get(case_id)
                 if recorded_hash is not None and recorded_hash != manifest["episode_hashes"][case_id]:
                     raise ValueError(f"E3 reuse fixture drift for {case_id}")
             source_snapshots = _read_jsonl(reuse / "snapshots.jsonl")
             source_decisions = _read_jsonl(reuse / "decisions.jsonl")
-            for case_id in selected:
+            for case_id in reuse_case_ids:
                 for repetition in repetition_ids:
                     snaps = [r for r in source_snapshots if r.get("case_id") == case_id and r.get("policy") == "event" and r.get("writer_model") == "qwen" and r.get("repetition") == repetition]
                     outcomes = [r for r in source_decisions if r.get("case_id") == case_id and r.get("policy") == "event" and r.get("writer_model") == "qwen" and r.get("repetition") == repetition]
@@ -650,7 +689,7 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                 prior_rows = _read_jsonl(reuse / filename)
                 existing_reused = {r.get("source_record_id") for r in _read_jsonl(destination) if r.get("shared_observation")}
                 for prior in prior_rows:
-                    if prior.get("case_id") not in selected or prior.get("policy") != "event" or prior.get("writer_model") != "qwen" or prior.get("repetition", 0) not in repetition_ids:
+                    if prior.get("case_id") not in reuse_case_ids or prior.get("policy") != "event" or prior.get("writer_model") != "qwen" or prior.get("repetition", 0) not in repetition_ids:
                         continue
                     if (prior["case_id"], prior.get("repetition", 0)) not in reusable_qwen:
                         continue
@@ -668,11 +707,10 @@ async def run_personal(provider: Any, output_dir: str | Path, *, mode: str = "e2
                     _append(destination, copied)
         for episode in wanted:
             for repetition in repetition_ids:
-                if (episode["case_id"], repetition) not in reusable_qwen:
-                    jobs.append(chain(episode, "event", "qwen", repetition))
-                jobs.extend([chain(episode, "event", "gptoss", repetition),
-                             chain(episode, "event", "inkling", repetition),
-                             chain(episode, "cascade", "qwen", repetition)])
+                for policy, writer in selected:
+                    if (policy, writer) == ("event", "qwen") and (episode["case_id"], repetition) in reusable_qwen:
+                        continue
+                    jobs.append(chain(episode, policy, writer, repetition))
     await asyncio.gather(*jobs)
     decisions = _read_jsonl(outcome_path)
     updates = _read_jsonl(update_path)

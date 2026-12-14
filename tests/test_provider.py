@@ -85,6 +85,55 @@ class ProviderTest(unittest.IsolatedAsyncioTestCase):
             self.assertNotEqual(original["_lwim"]["cache_key"], fresh["_lwim"]["cache_key"])
             self.assertEqual(len(calls), 2)
 
+    async def test_traced_trials_resume_individually_and_audit_time_before_dispatch(self):
+        def transport(method, endpoint, payload):
+            if method == "GET":
+                item = {"id": "test-model", "pricing": {"prompt": "0.000001", "completion": "0.000002",
+                        "request": "0.001"}, "context_length": 200_000}
+                return 200, {}, json.dumps({"data": [item]})
+            status, headers, body = response()
+            return status, headers, json.dumps({**json.loads(body), "system_fingerprint": "backend-1"})
+
+        async with self.provider(transport, trace_stages=True, concurrency=8, max_concurrency=16) as p:
+            await p.discover_models(save=False)
+            async def trial(case):
+                return await p.complete([{"role": "user", "content": "same text"}], model="qwen",
+                                        metadata={"cohort": "repair", "case_id": case, "repetition": 0})
+            one = await trial("first")
+            two = await trial("second")
+            resumed = await trial("first")
+            self.assertFalse(two["_lwim"]["cached"])
+            self.assertTrue(resumed["_lwim"]["cached"])
+            self.assertNotEqual(one["_lwim"]["cache_key"], two["_lwim"]["cache_key"])
+            self.assertEqual(one["_lwim"]["system_fingerprint"], "backend-1")
+            self.assertAlmostEqual(one["_lwim"]["cost_usd"], .00112)
+        log = [json.loads(line) for line in (self.root / "results/calls.jsonl").read_text().splitlines()]
+        rows = [r for r in log if r["cache_key"] == two["_lwim"]["cache_key"]]
+        self.assertEqual([r.get("phase", r["event"]) for r in rows],
+                         ["waiting_for_cache_lock", "reading_cache", "waiting_for_concurrency",
+                          "waiting_for_rate_admission", "reserving_budget", "request", "response"])
+        phases = [r["elapsed_ms"] for r in rows if r["event"] == "phase"]
+        self.assertEqual(phases, sorted(phases))
+        request = next(r for r in rows if r["event"] == "request")
+        self.assertAlmostEqual(request["reservation_usd"], .2 + .016384 + .001)
+
+    async def test_cancel_while_waiting_for_admission_releases_gate_without_dispatch(self):
+        async with self.provider(lambda *args: response(), trace_stages=True) as p:
+            p.models["qwen"]["per_request_limits"] = {"requests_per_minute": 1}
+            p.ledger.rate_reserve("other-trial", "test-model", 1, {"requests_per_minute": 1})
+            task = asyncio.create_task(p.complete([], model="qwen"))
+            async with asyncio.timeout(3):
+                while p.gate.active == 0:
+                    await asyncio.sleep(.005)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertEqual(p.gate.active, 0)
+            self.assertEqual(p.stats()["accounted_usd"], 0)
+            rows = [json.loads(s) for s in (self.root / "results/calls.jsonl").read_text().splitlines()]
+            self.assertEqual(rows[-1]["phase"], "cancelled")
+            self.assertFalse(rows[-1]["dispatched"])
+
     async def test_worker_timing_excludes_event_loop_callback_delay(self):
         entered = threading.Event()
         def transport(*args):
